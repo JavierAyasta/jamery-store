@@ -10,6 +10,7 @@
   const image = p => (p.images && p.images[0]) || 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="4" height="5"/>');
   const byId = id => products.find(p => p.id === id);
   const priceHtml = p => `<p class="price">${money(price(p))}${onSale(p) ? `<del>${money(p.price)}</del>` : ''}</p>`;
+  const catName = slug => (categories.find(c => c.slug === slug)?.name) || slug;
 
   const left = p => p.stockControl || p.stock > 0 ? Number(p.stock) : Infinity;
   const inCart = id => cart.reduce((n, i) => n + (i.id === id ? i.qty : 0), 0);
@@ -221,7 +222,7 @@
     setupDetailInteractions(p);
   }
 
-  /* ---------- Compartir ---------- */
+  /* ---------- Compartir con formato WhatsApp ---------- */
   function isMobileDevice() {
     const ua = navigator.userAgent || '';
     return /Android|iPhone|iPad|iPod|IEMobile|Opera Mini|Mobile/i.test(ua) ||
@@ -231,18 +232,46 @@
     const p = byId(id); if (!p) return;
     const base = location.href.split('#')[0];
     const url = `${base}#producto-${p.id}`;
-    const text = `${p.name} — ${money(price(p))}`;
+    const name = p.name || 'Producto';
+
+    const lines = [];
+    lines.push(`*🛍️ ${name}*`);
+
+    if (onSale(p)) {
+      lines.push(`_Antes:_ ${money(p.price)}`);
+      lines.push(`*Precio oferta: ${money(price(p))}*`);
+    } else {
+      lines.push(`*Precio: ${money(price(p))}*`);
+    }
+
+    if (p.category) lines.push(`_Categoría: ${catName(p.category)}_`);
+
+    if (p.description) {
+      const shortDesc = String(p.description).length > 220
+        ? String(p.description).slice(0, 220) + '…'
+        : String(p.description);
+      lines.push('');
+      lines.push(`_${shortDesc}_`);
+    }
+
+    lines.push('');
+    lines.push(`*🔗 Ver producto:*`);
+    lines.push(url);
+    lines.push('');
+    lines.push(`_${settings.storeName} — ${settings.welcomeText}_`);
+
+    const message = lines.join('\n');
 
     if (isMobileDevice() && typeof navigator.share === 'function') {
       try {
-        await navigator.share({ title: p.name, text, url });
+        await navigator.share({ title: name, text: message });
         return;
       } catch (err) {
         if (err && err.name === 'AbortError') return;
       }
     }
 
-    const wa = `https://wa.me/?text=${encodeURIComponent(`${text}\n${url}`)}`;
+    const wa = `https://wa.me/?text=${encodeURIComponent(message)}`;
     const win = window.open(wa, '_blank');
     if (win) win.opener = null;
     else navigator.clipboard?.writeText(url).then(() => toast('Enlace copiado'));
@@ -272,18 +301,63 @@
     $('#cartTotal').textContent = money(t.total);
   }
 
+  /* ---------- Checkout con formato WhatsApp ---------- */
   function checkout(e) {
     e.preventDefault();
     if (!cart.length) return toast('Tu carrito está vacío');
     const phone = String(settings.whatsapp || '').replace(/\D/g, '');
     if (!phone) return toast('La tienda aún no configuró su WhatsApp');
-    const lines = cart.map(i => {
-      const p = byId(i.id), extra = [i.size, i.color].filter(Boolean).join(', ');
-      return `• ${i.qty} x ${p.name}${extra ? ` (${extra})` : ''}: ${money(price(p) * i.qty)}`;
-    });
+
+    const t = totals();
+    const lines = cart.map((i, idx) => {
+      const p = byId(i.id);
+      if (!p) return '';
+      const extra = [i.size ? `Talla: ${i.size}` : '', i.color ? `${variantLabel(p)}: ${i.color}` : ''].filter(Boolean).join(' · ');
+      const unit = money(price(p));
+      const lineTotal = money(price(p) * i.qty);
+      let line = `*${idx + 1}. ${i.qty}x ${p.name}*`;
+      if (extra) line += `\n   _${extra}_`;
+      line += `\n   _${unit} c/u ➔_ *${lineTotal}*`;
+      return line;
+    }).filter(Boolean);
+
+    const name = $('#customerName').value.trim();
+    const customerPhone = $('#customerPhone').value.trim();
+    const delivery = $('#delivery').value;
+    const payment = $('#payment').value;
     const note = $('#customerNote').value.trim();
-    const msg = [`Hola ${settings.storeName}, quiero hacer este pedido:`, ...lines, `Total: ${money(totals().total)}`, `Entrega: ${$('#delivery').value}`, `Pago: ${$('#payment').value}`,
-      `Nombre: ${$('#customerName').value.trim()}`, `Teléfono: ${$('#customerPhone').value.trim()}`, note && `Nota: ${note}`].filter(Boolean).join('\n');
+
+    const parts = [
+      `*🛍️ NUEVO PEDIDO — ${settings.storeName}*`,
+      `_Hola, quiero realizar el siguiente pedido:_`,
+      ``,
+      `*📦 PRODUCTOS*`,
+      ...lines,
+      ``,
+      `*💰 RESUMEN*`,
+      `• Subtotal: ${money(t.sub)}`
+    ];
+
+    const discount = t.sub - t.total;
+    if (discount > 0) {
+      parts.push(`• Descuento: _-${money(discount)}_`);
+    }
+    parts.push(
+      `• *TOTAL: ${money(t.total)}*`,
+      ``,
+      `*🚚 Entrega:* ${delivery}`,
+      `*💳 Pago:* ${payment}`,
+      ``,
+      `*👤 DATOS DEL CLIENTE*`,
+      `• *Nombre:* ${name}`,
+      `• *Teléfono:* ${customerPhone}`
+    );
+    if (note) {
+      parts.push(`• *Dirección / Nota:* _${note}_`);
+    }
+    parts.push(``, `_¡Gracias por tu compra! 💖_`);
+
+    const msg = parts.join('\n');
     window.open(`https://wa.me/${phone}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener');
   }
 
