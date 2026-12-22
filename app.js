@@ -355,7 +355,7 @@
     if (note) {
       parts.push(`• *Dirección / Nota:* _${note}_`);
     }
-    parts.push(``, `_¡Gracias por tu compra! 💖_`);
+    parts.push(``, `_Por favor, confírmame la disponibilidad y entrega de mi pedido. ¡Gracias! 💖_`);
 
     const msg = parts.join('\n');
     window.open(`https://wa.me/${phone}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener');
