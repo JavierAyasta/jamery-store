@@ -383,7 +383,26 @@
     $('#socialBar').innerHTML = socials.map(s => `<a class="icon-btn" href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.label)}</a>`).join('');
     $('#socialBar').hidden = !socials.length;
 
-    JameryTryOn.init({ modalId: 'tryOnModal', canvasId: 'tryOnCanvas', photoInputId: 'tryOnPhoto', resetId: 'tryOnReset', statusId: 'tryOnStatus', scaleId: 'tryOnScale', xId: 'tryOnX', yId: 'tryOnY', rotateId: 'tryOnRotate', opacityId: 'tryOnOpacity' });
+    JameryTryOn.init({
+      modalId: 'tryOnModal',
+      canvasId: 'tryOnCanvas',
+      photoInputId: 'tryOnPhoto',
+      resetId: 'tryOnReset',
+      statusId: 'tryOnStatus',
+      scaleId: 'tryOnScale',
+      xId: 'tryOnX',
+      yId: 'tryOnY',
+      rotateId: 'tryOnRotate',
+      opacityId: 'tryOnOpacity',
+      privacyId: 'tryOnPrivacy',
+      consentId: 'tryOnConsent',
+      aiBtnId: 'tryOnAiBtn',
+      aiStatusId: 'tryOnAiStatus',
+      aiResultId: 'tryOnAiResult',
+      aiImageId: 'tryOnAiImage',
+      aiDownloadId: 'tryOnAiDownload',
+      aiBackId: 'tryOnAiBack'
+    });
     themeLabel(); renderChips(); renderGrid(); renderCart();
     const fromLink = () => { if (location.hash.startsWith('#producto-')) { closeModalsKeepHash(); showDetail(location.hash.slice(10)); } };
     const closeModalsKeepHash = () => document.querySelectorAll('.modal').forEach(m => m.classList.add('hidden'));
@@ -442,9 +461,8 @@
       if (d.try) {
         const p = byId(d.try);
         closeModals();
-        /* Usa la imagen específica del probador si existe; si no, la primera foto */
         const tryImg = p.tryOnImage || image(p);
-        JameryTryOn.open({ ...p, image: tryImg });
+        JameryTryOn.open({ ...p, image: tryImg, catalogImage: image(p) });
       }
     });
   }
