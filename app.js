@@ -439,7 +439,13 @@
         JameryMakeup.open(chosen && chosen.color ? { ...p, makeupColor: chosen.color } : p);
         openModal('#makeupModal');
       }
-      if (d.try) { const p = byId(d.try); closeModals(); JameryTryOn.open({ ...p, image: image(p) }); }
+      if (d.try) {
+        const p = byId(d.try);
+        closeModals();
+        /* Usa la imagen específica del probador si existe; si no, la primera foto */
+        const tryImg = p.tryOnImage || image(p);
+        JameryTryOn.open({ ...p, image: tryImg });
+      }
     });
   }
   document.addEventListener('DOMContentLoaded', init);

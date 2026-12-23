@@ -10,6 +10,7 @@
   let products = [];
   let socials = [];
   let productImages = [];
+  let productTryOnImage = '';
   let editingProductId = null;
   let editingCategoryId = null;
   let editingSocialId = null;
@@ -54,7 +55,8 @@
     return `${cur} ${Number(n || 0).toFixed(2)}`;
   }
 
-  function resizeImage(file, max = 1000, quality = 0.82) {
+  /* Redimensiona preservando transparencia si la imagen es PNG/WebP o forcePng=true */
+  function resizeImage(file, max = 1000, quality = 0.82, forcePng = false) {
     return new Promise((resolve, reject) => {
       if (!file.type.startsWith('image/')) {
         reject(new Error('Archivo no es imagen'));
@@ -71,8 +73,13 @@
           canvas.width = Math.round(img.width * scale);
           canvas.height = Math.round(img.height * scale);
           const ctx = canvas.getContext('2d');
+          const keepAlpha = forcePng || file.type === 'image/png' || file.type === 'image/webp';
+          if (!keepAlpha) {
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+          }
           ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-          resolve(canvas.toDataURL('image/jpeg', quality));
+          resolve(canvas.toDataURL(keepAlpha ? 'image/png' : 'image/jpeg', quality));
         };
         img.src = reader.result;
       };
@@ -184,6 +191,20 @@
       </div>`).join('');
   }
 
+  function renderTryOnPreview() {
+    const wrap = $('#productTryOnPreview');
+    if (!wrap) return;
+    if (!productTryOnImage) {
+      wrap.innerHTML = '<p class="muted small">Sin imagen específica para probador. Se usará la primera foto del producto.</p>';
+      return;
+    }
+    wrap.innerHTML = `
+      <div class="preview-item transparent">
+        <img src="${escapeHtml(productTryOnImage)}" alt="Imagen del probador">
+        <button type="button" data-remove-tryon aria-label="Quitar imagen del probador">×</button>
+      </div>`;
+  }
+
   function renderProducts() {
     const tbody = $('#productList');
     if (!tbody) return;
@@ -197,7 +218,7 @@
       return `
       <tr>
         <td><img class="table-thumb" src="${escapeHtml((p.images && p.images[0]) || '')}" alt=""></td>
-        <td>${escapeHtml(p.name)}</td>
+        <td>${escapeHtml(p.name)}${p.tryOnImage ? '<br><span class="muted small">Con imagen de probador</span>' : ''}</td>
         <td>${escapeHtml(p.category)}</td>
         <td>${cost} / ${margin}</td>
         <td>${money(p.price)}</td>
@@ -220,8 +241,10 @@
     $('#productMargin').value = settings?.defaultMargin ?? 30;
     $('#productVariantType').value = 'color';
     productImages = [];
+    productTryOnImage = '';
     editingProductId = null;
     renderImagePreview();
+    renderTryOnPreview();
     show($('#productCancel'), false);
     $('#productSubmit').textContent = 'Guardar producto';
   }
@@ -249,7 +272,9 @@
     $('#productMakeupColor').value = p.makeupColor || '#c2185b';
     $('#productActive').checked = p.active !== false;
     productImages = Array.isArray(p.images) ? p.images.slice() : [];
+    productTryOnImage = p.tryOnImage || '';
     renderImagePreview();
+    renderTryOnPreview();
     show($('#productCancel'), true);
     $('#productSubmit').textContent = 'Actualizar producto';
   }
@@ -286,6 +311,7 @@
       offerPrice,
       inOffer,
       images: productImages.slice(),
+      tryOnImage: productTryOnImage || '',
       stock: Math.max(0, Number($('#productStock').value) || 0),
       stockControl: $('#productStock').value !== '',
       shades: $('#productShades').value.split(',').map(t => t.trim().match(/^(.+?)\s+(#[0-9a-fA-F]{6})$/)).filter(Boolean).map(m => ({ name: m[1], color: m[2] })),
@@ -519,7 +545,6 @@
     $('#productForm')?.addEventListener('submit', saveProduct);
     $('#productCancel')?.addEventListener('click', resetProductForm);
 
-    /* Auto-cálculo del precio de venta a partir de costo + % ganancia */
     $('#productCost')?.addEventListener('input', recalcPriceFromCost);
     $('#productMargin')?.addEventListener('input', recalcPriceFromCost);
 
@@ -527,7 +552,7 @@
       const files = Array.from(e.target.files || []);
       for (const file of files) {
         try {
-          const dataUrl = await resizeImage(file, 1000, 0.82);
+          const dataUrl = await resizeImage(file, 1000, 0.82, false);
           productImages.push(dataUrl);
         } catch (err) {
           alert('Imagen omitida: ' + err.message);
@@ -537,12 +562,31 @@
       renderImagePreview();
     });
 
+    $('#productTryOnInput')?.addEventListener('change', async e => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      try {
+        productTryOnImage = await resizeImage(file, 1200, 0.92, true);
+        renderTryOnPreview();
+      } catch (err) {
+        alert('Imagen del probador omitida: ' + err.message);
+      }
+      e.target.value = '';
+    });
+
     $('#productImagesPreview')?.addEventListener('click', e => {
       const btn = e.target.closest('[data-remove-image]');
       if (!btn) return;
       const idx = Number(btn.dataset.removeImage);
       productImages.splice(idx, 1);
       renderImagePreview();
+    });
+
+    $('#productTryOnPreview')?.addEventListener('click', e => {
+      const btn = e.target.closest('[data-remove-tryon]');
+      if (!btn) return;
+      productTryOnImage = '';
+      renderTryOnPreview();
     });
 
     $('#productList')?.addEventListener('click', async e => {

@@ -99,3 +99,7 @@ input[type=color]{height:48px;padding:4px;cursor:pointer}
 .detail-image-wrap.zoomed .detail-main{transition:none}
 .zoom-controls{display:flex;align-items:center;gap:.5rem}
 .zoom-controls input[type=range]{flex:1;min-width:120px}
+/* Fondo a cuadros para previsualizar PNG transparentes */
+.preview-item.transparent {
+  background: repeating-conic-gradient(#e5e5e5 0% 25%, #fff 0% 50%) 50% / 16px 16px;
+}

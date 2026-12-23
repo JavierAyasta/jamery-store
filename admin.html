@@ -102,10 +102,17 @@
           <label class="full">Tonos del labial o rubor (nombre y código, separados por coma)
             <input id="productShades" placeholder="Rojo #b00020, Nude #c98276">
           </label>
-          <label class="full">Imágenes del producto
+          <label class="full">Imágenes del producto (se muestran en el catálogo)
             <input id="productImagesInput" type="file" accept="image/*" multiple>
           </label>
           <div id="productImagesPreview" class="image-preview full"></div>
+
+          <label class="full">Imagen para el probador virtual (PNG con fondo transparente; NO se muestra en el catálogo)
+            <input id="productTryOnInput" type="file" accept="image/png,image/webp,image/*">
+            <small class="muted">Sube aquí el recorte del vestido en PNG transparente. Si lo dejas vacío, el probador usará la primera imagen del producto.</small>
+          </label>
+          <div id="productTryOnPreview" class="image-preview full"></div>
+
           <div class="form-actions full">
             <button id="productSubmit" class="btn btn-primary" type="submit">Guardar producto</button>
             <button id="productCancel" class="btn btn-secondary hidden" type="button">Cancelar edición</button>
@@ -242,6 +249,6 @@
 
   <script src="db.js"></script>
   <script src="cloud.js"></script>
-  <script src="admin.js"></script>
+  <script src="admin.js?v=4"></script>
 </body>
 </html>
