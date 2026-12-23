@@ -99,7 +99,11 @@ input[type=color]{height:48px;padding:4px;cursor:pointer}
 .detail-image-wrap.zoomed .detail-main{transition:none}
 .zoom-controls{display:flex;align-items:center;gap:.5rem}
 .zoom-controls input[type=range]{flex:1;min-width:120px}
-/* Fondo a cuadros para previsualizar PNG transparentes */
-.preview-item.transparent {
-  background: repeating-conic-gradient(#e5e5e5 0% 25%, #fff 0% 50%) 50% / 16px 16px;
-}
+
+/* Fondo a cuadros para previsualizar PNG transparentes en admin */
+.preview-item.transparent{background:repeating-conic-gradient(#e5e5e5 0% 25%, #fff 0% 50%) 50% / 16px 16px}
+
+/* Probador con IA */
+.ai-tryon{display:grid;gap:.6rem;margin-top:.4rem;padding-top:.7rem;border-top:1px dashed var(--border)}
+.ai-result{display:grid;gap:.8rem;justify-items:center;width:100%}
+.ai-result img{width:100%;height:auto;max-height:70dvh;object-fit:contain;border-radius:16px;background:var(--soft)}
