@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const URL_BASE = 'https://quysbsaygniwiyvowynq.supabase.co';
-  const KEY = 'sb_publishable_nsjrwvBM2gtA7VE_f-AMhA_C2jn02gu';
+  const KEY = 'PEGA_AQUI_TU_PUBLISHABLE_KEY'; // sb_publishable_...
   if (!URL_BASE || !KEY) return;
 
   const db = window.JameryDB;
@@ -76,7 +76,9 @@
 
   async function remove(store, id) {
     await api(`/rest/v1/items?store=eq.${store}&id=eq.${encodeURIComponent(id)}`, { method: 'DELETE' });
-    if (store === 'products') await api('/rest/v1/private_items?id=eq.' + encodeURIComponent(id), { method: 'DELETE' });
+    if (store === 'products') {
+      await api('/rest/v1/private_items?id=eq.' + encodeURIComponent(id), { method: 'DELETE' });
+    }
   }
 
   async function getSettings() {
@@ -121,14 +123,21 @@
       box.firstChild.onsubmit = async e => {
         e.preventDefault();
         const [email, password] = [...box.querySelectorAll('input')].map(i => i.value);
-        try { await auth('password', { email, password }); box.remove(); done(); }
-        catch (err) { alert(err.message); }
+        try {
+          await auth('password', { email, password });
+          box.remove();
+          done();
+        } catch (err) {
+          alert(err.message);
+        }
       };
       document.body.append(box);
     });
   }
 
-  if (isAdmin()) window.addEventListener('unhandledrejection', e => alert(e.reason.message));
+  if (isAdmin()) {
+    window.addEventListener('unhandledrejection', e => alert(e.reason.message));
+  }
 
   Object.assign(db, {
     init: async () => { if (isAdmin() && !session) await login(); },
@@ -140,4 +149,30 @@
     exportAll,
     importAll
   });
+
+  /* Puente para el probador con IA.
+     La API key de Gemini vive SOLO en la Edge Function de Supabase. */
+  window.JameryAI = {
+    enabled: true,
+    tryOn: async ({ personImage, garmentImage, prompt }) => {
+      const r = await fetch(`${URL_BASE}/functions/v1/tryon`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          apikey: KEY,
+          Authorization: `Bearer ${KEY}`
+        },
+        body: JSON.stringify({ personImage, garmentImage, prompt })
+      });
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok) {
+        const msg = typeof data.error === 'string'
+          ? data.error
+          : (data.error?.message || JSON.stringify(data.error || data));
+        throw new Error(msg || `Error ${r.status}`);
+      }
+      if (!data.image) throw new Error('La IA no devolvió imagen');
+      return data.image;
+    }
+  };
 })();
