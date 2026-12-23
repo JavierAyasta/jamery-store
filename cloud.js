@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const URL_BASE = 'https://quysbsaygniwiyvowynq.supabase.co';
-  const KEY = 'PEGA_AQUI_TU_PUBLISHABLE_KEY'; // sb_publishable_...
+  const KEY = 'sb_publishable_nsjrwvBM2gtA7VE_f-AMhA_C2jn02gu'; // sb_publishable_...
   if (!URL_BASE || !KEY) return;
 
   const db = window.JameryDB;
