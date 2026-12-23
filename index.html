@@ -122,9 +122,17 @@
       <div class="modal-body tryon-layout">
         <div class="tryon-canvas-wrap">
           <canvas id="tryOnCanvas" width="600" height="700"></canvas>
+          <div id="tryOnAiResult" class="ai-result hidden">
+            <img id="tryOnAiImage" alt="Resultado con IA">
+            <div class="form-actions">
+              <a id="tryOnAiDownload" class="btn btn-secondary" download="jamery-tryon.png">Descargar imagen</a>
+              <button id="tryOnAiBack" class="btn btn-secondary" type="button">Volver al ajuste manual</button>
+            </div>
+            <p class="muted small">Imagen generada por IA. El color puede variar ligeramente según la luz y la pantalla.</p>
+          </div>
         </div>
         <div class="tryon-controls">
-          <p class="privacy-note">Privacidad: tu foto se procesa localmente en el navegador. No se envía a ningún servidor.</p>
+          <p id="tryOnPrivacy" class="privacy-note">Privacidad: tu foto se procesa localmente en el navegador. No se envía a ningún servidor.</p>
           <label>Foto del cliente
             <input id="tryOnPhoto" type="file" accept="image/*">
           </label>
@@ -145,7 +153,17 @@
           </label>
           <button id="tryOnReset" class="btn btn-secondary full" type="button">Restablecer ajustes</button>
           <p id="tryOnStatus" class="muted small"></p>
-          <p class="muted small">Limitación: es un ajuste manual 2D. No hay segmentación automática ni IA configurada por defecto. El vestido se dibuja con su imagen original sin modificar color, estampado ni forma.</p>
+
+          <div class="ai-tryon hidden">
+            <label class="check">
+              <input id="tryOnConsent" type="checkbox">
+              Acepto enviar mi foto y la imagen del vestido a Google Gemini para generar la prueba con IA.
+            </label>
+            <button id="tryOnAiBtn" class="btn btn-primary full" type="button">✨ Probar con IA (foto realista)</button>
+            <p id="tryOnAiStatus" class="muted small" role="status"></p>
+          </div>
+
+          <p class="muted small">Limitación manual: ajuste 2D sin segmentación automática. Con IA se usa Gemini para integrar el vestido; el resultado puede variar según la foto, la luz y la cuota disponible.</p>
         </div>
       </div>
     </div>
@@ -172,10 +190,11 @@
   </div>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
-<script src="db.js?v=7"></script>
-<script src="cloud.js?v=7"></script>
-<script src="virtual-tryon.js?v=7"></script>
-<script src="makeup-tryon.js?v=7"></script>
-<script src="app.js?v=7"></script>
+
+  <script src="db.js?v=10"></script>
+  <script src="cloud.js?v=10"></script>
+  <script src="virtual-tryon.js?v=10"></script>
+  <script src="makeup-tryon.js?v=10"></script>
+  <script src="app.js?v=10"></script>
 </body>
 </html>
