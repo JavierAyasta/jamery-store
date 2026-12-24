@@ -1,245 +1,652 @@
-<!DOCTYPE html>
-<html lang="es" data-theme="day">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Jamery Store | Administración</title>
-  <link rel="icon" type="image/png" href="assets/favicon.png">
-  <link rel="apple-touch-icon" href="assets/favicon.png">
-  <meta name="theme-color" content="#E91E8A">
-  <script>try{document.documentElement.dataset.theme=localStorage.getItem('jamery_theme')||'day'}catch(e){}</script>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700&family=Gloock&display=swap">
-  <link rel="stylesheet" href="styles.css?v=12">
-</head>
-<body class="admin-body">
-  <header class="site-header">
-    <div class="header-inner">
-      <a class="brand brand-text" href="index.html" aria-label="Jamery Store">
-        <span class="brand-name" id="headerStoreName">Jamery Store</span>
-        <span class="brand-tagline" id="headerTagline">COMPRA, DISFRUTA, SIEMPRE</span>
-      </a>
-      <div class="header-actions">
-        <a class="icon-btn" href="index.html">Ver tienda</a>
-      </div>
-    </div>
-  </header>
+/* Jamery Store - Panel de administración */
+(function () {
+  'use strict';
 
-  <main class="container admin-main">
-    <div id="adminFallback" class="warning hidden">
-      IndexedDB no está disponible. El admin usa localStorage como respaldo.
-    </div>
+  const $ = (s, root = document) => root.querySelector(s);
+  const $$ = (s, root = document) => Array.from(root.querySelectorAll(s));
 
-    <section id="pinGate" class="card gate hidden">
-      <h1>Acceso administrador</h1>
-      <p>Ingresa el PIN configurado.</p>
-      <form id="pinForm" class="inline-form">
-        <input id="pinInput" type="password" placeholder="PIN" required>
-        <button class="btn btn-primary" type="submit">Entrar</button>
-      </form>
-    </section>
+  let settings = null;
+  let categories = [];
+  let products = [];
+  let socials = [];
+  let productImages = [];
+  let editingProductId = null;
+  let editingCategoryId = null;
+  let editingSocialId = null;
 
-    <section id="adminApp" class="hidden">
-      <nav class="tabs" aria-label="Secciones del admin">
-        <button class="tab active" type="button" data-tab="productos">Productos</button>
-        <button class="tab" type="button" data-tab="categorias">Categorías</button>
-        <button class="tab" type="button" data-tab="tienda">Tienda</button>
-        <button class="tab" type="button" data-tab="redes">Redes sociales</button>
-        <button class="tab" type="button" data-tab="backup">Backup</button>
-      </nav>
+  const PLATFORMS = {
+    instagram: 'Instagram', facebook: 'Facebook', tiktok: 'TikTok',
+    whatsapp: 'WhatsApp', youtube: 'YouTube', x: 'X / Twitter',
+    pinterest: 'Pinterest', telegram: 'Telegram', otra: 'Otra'
+  };
 
-      <!-- Productos -->
-      <section id="tab-productos" class="tab-panel card">
-        <h2>Productos</h2>
-        <p class="muted small">El costo y el % de ganancia solo se usan en el admin para calcular el precio de venta; no se muestran en el catálogo público.</p>
-        <form id="productForm" class="form-grid">
-          <input id="productId" type="hidden">
-          <label>Nombre *
-            <input id="productName" required>
-          </label>
-          <label>Categoría *
-            <select id="productCategory" required></select>
-          </label>
-          <label>Descripción
-            <textarea id="productDescription" rows="3"></textarea>
-          </label>
-          <label>Costo del producto (solo admin)
-            <input id="productCost" type="number" min="0" step="0.01" placeholder="Ej. 5.00">
-          </label>
-          <label>% Ganancia
-            <input id="productMargin" type="number" min="0" step="0.01" value="30">
-          </label>
-          <label>Precio de venta * (calculado, editable)
-            <input id="productPrice" type="number" min="0" step="0.01" required>
-            <small class="muted">Costo × (1 + %Ganancia / 100). Puedes editarlo antes de publicar.</small>
-          </label>
-          <label>Precio oferta
-            <input id="productOfferPrice" type="number" min="0" step="0.01">
-          </label>
-          <label class="check"><input id="productInOffer" type="checkbox"> En oferta</label>
-          <label>Stock opcional
-            <input id="productStock" type="number" min="0" step="1">
-          </label>
-          <label>Tallas (separadas por coma)
-            <input id="productSizes" placeholder="S, M, L">
-          </label>
-          <label>Tipo de opción (color o modelo)
-            <select id="productVariantType">
-              <option value="color">Color</option>
-              <option value="modelo">Modelo</option>
-            </select>
-          </label>
-          <label class="full">Colores o modelos (separados por coma). Opcional: Nombre|N para usar la foto N
-            <input id="productVariants" placeholder="Lila con Ondas|1, Rosado|2, Verde|3">
-          </label>
-          <label class="check"><input id="productFeatured" type="checkbox"> Destacado</label>
-          <label class="check"><input id="productActive" type="checkbox" checked> Activo (visible en catálogo)</label>
-          <label class="check"><input id="productSoldOut" type="checkbox"> Agotado (no disponible para venta)</label>
+  function escapeHtml(s) {
+    return String(s ?? '').replace(/[&<>"']/g, c => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[c]));
+  }
 
-          <label class="full">Imágenes del producto (se muestran en el catálogo)
-            <input id="productImagesInput" type="file" accept="image/*" multiple>
-          </label>
-          <div id="productImagesPreview" class="image-preview full"></div>
+  function validUrl(url) {
+    try {
+      const u = new URL(url);
+      return u.protocol === 'http:' || u.protocol === 'https:';
+    } catch (_) { return false; }
+  }
 
-          <div class="form-actions full">
-            <button id="productSubmit" class="btn btn-primary" type="submit">Guardar producto</button>
-            <button id="productCancel" class="btn btn-secondary hidden" type="button">Cancelar edición</button>
+  function slugify(s) {
+    return String(s || '')
+      .toLowerCase()
+      .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '') || 'categoria';
+  }
+
+  function platformLabel(p) {
+    return PLATFORMS[String(p || '').toLowerCase()] || p || 'Red social';
+  }
+
+  function show(el, visible) {
+    if (el) el.classList.toggle('hidden', !visible);
+  }
+
+  function money(n) {
+    const cur = settings?.currency || '$';
+    return `${cur} ${Number(n || 0).toFixed(2)}`;
+  }
+
+  function resizeImage(file, max = 1000, quality = 0.82) {
+    return new Promise((resolve, reject) => {
+      if (!file.type.startsWith('image/')) {
+        reject(new Error('Archivo no es imagen'));
+        return;
+      }
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('No se pudo leer la imagen'));
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error('Imagen inválida'));
+        img.onload = () => {
+          const scale = Math.min(1, max / Math.max(img.width, img.height));
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.round(img.width * scale);
+          canvas.height = Math.round(img.height * scale);
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          resolve(canvas.toDataURL('image/jpeg', quality));
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  /* ---------- Estado nuevo / agotado ---------- */
+  function isNewProduct(p) {
+    if (!p) return false;
+    const days = Number(settings?.newDays ?? 14);
+    if (!(days > 0) || !p.createdAt) return false;
+    const created = new Date(p.createdAt).getTime();
+    if (!isFinite(created)) return false;
+    return (Date.now() - created) / 86400000 <= days;
+  }
+
+  function isSoldOutProduct(p) {
+    if (!p) return true;
+    return p.soldOut === true || (p.stockControl && Number(p.stock) <= 0);
+  }
+
+  /* ---------- Variantes (color o modelo) ---------- */
+  function parseVariants(str) {
+    return String(str || '')
+      .split(/[,\n]/)
+      .map(s => s.trim())
+      .filter(Boolean)
+      .map((s, i) => {
+        const parts = s.split('|');
+        const name = parts[0].trim();
+        let imageIndex = i;
+        if (parts[1] != null && parts[1].trim() !== '') {
+          const n = parseInt(parts[1], 10);
+          if (isFinite(n) && n > 0) imageIndex = n - 1;
+        }
+        return { name, imageIndex };
+      })
+      .filter(v => v.name);
+  }
+
+  function formatVariants(p) {
+    const list = Array.isArray(p.variants) && p.variants.length
+      ? p.variants
+      : (Array.isArray(p.colors) ? p.colors.map((name, i) => ({ name, imageIndex: i })) : []);
+    return list.map((v, i) => {
+      const idx = Number.isInteger(Number(v.imageIndex)) ? Number(v.imageIndex) : i;
+      return `${v.name}|${idx + 1}`;
+    }).join(', ');
+  }
+
+  /* ---------- Cálculo de precio por costo + % ganancia ---------- */
+  function recalcPriceFromCost() {
+    const costEl = $('#productCost');
+    const marginEl = $('#productMargin');
+    const priceEl = $('#productPrice');
+    if (!costEl || !marginEl || !priceEl) return;
+
+    const cost = parseFloat(costEl.value);
+    const margin = parseFloat(marginEl.value);
+    if (!isFinite(cost) || cost <= 0) return;
+
+    const m = isFinite(margin) && margin >= 0 ? margin : 0;
+    const calc = cost * (1 + m / 100);
+    priceEl.value = calc.toFixed(2);
+  }
+
+  /* ---------- Carga ---------- */
+  async function loadData() {
+    categories = await JameryDB.getAll('categories');
+    products = await JameryDB.getAll('products');
+    settings = await JameryDB.getSettings();
+    socials = Array.isArray(settings.socials) ? settings.socials : [];
+
+    fillSettings();
+    populateCategorySelect();
+    renderProducts();
+    renderCategories();
+    renderSocials();
+  }
+
+  function fillSettings() {
+    const headerName = $('#headerStoreName');
+    if (headerName) headerName.textContent = settings.storeName || 'Jamery Store';
+
+    const headerTagline = $('#headerTagline');
+    if (headerTagline) {
+      headerTagline.textContent = (settings.welcomeText || 'Compra, disfruta, siempre').toUpperCase();
+    }
+
+    $('#storeNameInput').value = settings.storeName || '';
+    $('#storeWhatsapp').value = settings.whatsapp || '';
+    $('#storeCurrency').value = settings.currency || '$';
+    $('#storeDefaultMargin').value = settings.defaultMargin ?? 30;
+    $('#storeNewDays').value = settings.newDays ?? 14;
+    $('#storeWelcome').value = settings.welcomeText || 'Compra, disfruta, siempre';
+    $('#storeAdminPin').value = settings.adminPin || '';
+  }
+
+  function populateCategorySelect() {
+    const sel = $('#productCategory');
+    if (!sel) return;
+    const current = sel.value;
+    const opts = categories
+      .slice()
+      .sort((a, b) => a.name.localeCompare(b.name))
+      .map(c => `<option value="${escapeHtml(c.slug)}">${escapeHtml(c.name)}</option>`)
+      .join('');
+    sel.innerHTML = opts || '<option value="">Crea una categoría primero</option>';
+    if (current && Array.from(sel.options).some(o => o.value === current)) sel.value = current;
+  }
+
+  /* ---------- Productos ---------- */
+  function renderImagePreview() {
+    const wrap = $('#productImagesPreview');
+    if (!wrap) return;
+    if (!productImages.length) {
+      wrap.innerHTML = '<p class="muted small">Sin imágenes. Se usará un placeholder.</p>';
+      return;
+    }
+    wrap.innerHTML = productImages.map((src, i) => `
+      <div class="preview-item">
+        <img src="${escapeHtml(src)}" alt="Imagen ${i + 1}">
+        <button type="button" data-remove-image="${i}" aria-label="Quitar imagen">×</button>
+      </div>`).join('');
+  }
+
+  function renderProducts() {
+    const tbody = $('#productList');
+    if (!tbody) return;
+    if (!products.length) {
+      tbody.innerHTML = '<tr><td colspan="8">No hay productos.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = products.map(p => {
+      const cost = (p.costPrice != null && p.costPrice !== '') ? money(p.costPrice) : '—';
+      const margin = (p.marginPercent != null && p.marginPercent !== '') ? `${Number(p.marginPercent).toFixed(0)}%` : '—';
+      const soldOut = isSoldOutProduct(p);
+      const isNew = isNewProduct(p);
+      return `
+      <tr>
+        <td><img class="table-thumb" src="${escapeHtml((p.images && p.images[0]) || '')}" alt=""></td>
+        <td>
+          ${escapeHtml(p.name)}
+          <div class="table-badges">
+            ${isNew ? '<span class="badge new">Nuevo</span>' : ''}
+            ${soldOut ? '<span class="badge soldout">Agotado</span>' : ''}
           </div>
-        </form>
-        <div class="table-wrap">
-          <table class="admin-table">
-            <thead>
-              <tr>
-                <th>Imagen</th>
-                <th>Nombre</th>
-                <th>Categoría</th>
-                <th title="Solo visible en admin">Costo / %</th>
-                <th>Precio venta</th>
-                <th>Oferta</th>
-                <th>Activo</th>
-                <th>Acciones</th>
-              </tr>
-            </thead>
-            <tbody id="productList"></tbody>
-          </table>
-        </div>
-      </section>
+        </td>
+        <td>${escapeHtml(p.category)}</td>
+        <td>${cost} / ${margin}</td>
+        <td>${money(p.price)}</td>
+        <td>${p.inOffer ? money(p.offerPrice) : '—'}</td>
+        <td>${p.active !== false ? 'Sí' : 'No'}</td>
+        <td class="actions">
+          <button type="button" class="btn-small" data-edit-product="${escapeHtml(p.id)}">Editar</button>
+          <button type="button" class="btn-small" data-toggle-soldout="${escapeHtml(p.id)}">${soldOut ? 'Marcar disponible' : 'Marcar agotado'}</button>
+          <button type="button" class="btn-small danger" data-delete-product="${escapeHtml(p.id)}">Eliminar</button>
+        </td>
+      </tr>`;
+    }).join('');
+  }
 
-      <!-- Categorías -->
-      <section id="tab-categorias" class="tab-panel card hidden">
-        <h2>Categorías</h2>
-        <form id="categoryForm" class="form-grid">
-          <input id="categoryId" type="hidden">
-          <label>Nombre *
-            <input id="categoryName" required>
-          </label>
-          <label>Slug
-            <input id="categorySlug" placeholder="maquillaje">
-          </label>
-          <label class="check"><input id="categoryActive" type="checkbox" checked> Activa</label>
-          <div class="form-actions full">
-            <button id="categorySubmit" class="btn btn-primary" type="submit">Guardar categoría</button>
-            <button id="categoryCancel" class="btn btn-secondary hidden" type="button">Cancelar</button>
-          </div>
-        </form>
-        <div class="table-wrap">
-          <table class="admin-table">
-            <thead><tr><th>Nombre</th><th>Slug</th><th>Activa</th><th>Acciones</th></tr></thead>
-            <tbody id="categoryList"></tbody>
-          </table>
-        </div>
-      </section>
+  function resetProductForm() {
+    const form = $('#productForm');
+    if (form) form.reset();
+    $('#productId').value = '';
+    $('#productActive').checked = true;
+    $('#productSoldOut').checked = false;
+    $('#productCost').value = '';
+    $('#productMargin').value = settings?.defaultMargin ?? 30;
+    $('#productVariantType').value = 'color';
+    productImages = [];
+    editingProductId = null;
+    renderImagePreview();
+    show($('#productCancel'), false);
+    $('#productSubmit').textContent = 'Guardar producto';
+  }
 
-      <!-- Tienda -->
-      <section id="tab-tienda" class="tab-panel card hidden">
-        <h2>Configuración de la tienda</h2>
-        <form id="settingsForm" class="form-grid">
-          <label>Nombre de tienda
-            <input id="storeNameInput">
-          </label>
-          <label>WhatsApp (con código de país, solo números)
-            <input id="storeWhatsapp" placeholder="5215512345678">
-          </label>
-          <label>Moneda
-            <input id="storeCurrency" placeholder="$">
-          </label>
-          <label>% Ganancia por defecto (nuevos productos)
-            <input id="storeDefaultMargin" type="number" min="0" step="0.01" placeholder="30">
-          </label>
-          <label>Días para mostrar “Nuevo ingreso”
-            <input id="storeNewDays" type="number" min="0" max="365" step="1" value="14">
-            <small class="muted">0 oculta la etiqueta de nuevo ingreso.</small>
-          </label>
-          <label>PIN de administrador (opcional, vacío = sin PIN)
-            <input id="storeAdminPin" type="password" placeholder="Ej. 1234">
-          </label>
-          <label class="full">Frase / Lema de la tienda (se muestra arriba y debajo del logo)
-            <input id="storeWelcome" placeholder="COMPRA, DISFRUTA, SIEMPRE">
-          </label>
-          <div class="form-actions full">
-            <button class="btn btn-primary" type="submit">Guardar configuración</button>
-          </div>
-        </form>
-      </section>
+  function editProduct(id) {
+    const p = products.find(x => x.id === id);
+    if (!p) return;
+    editingProductId = id;
+    $('#productId').value = p.id;
+    $('#productName').value = p.name || '';
+    $('#productCategory').value = p.category || '';
+    $('#productDescription').value = p.description || '';
+    $('#productCost').value = (p.costPrice != null && p.costPrice !== '') ? p.costPrice : '';
+    $('#productMargin').value = (p.marginPercent != null && p.marginPercent !== '') ? p.marginPercent : (settings?.defaultMargin ?? 30);
+    $('#productPrice').value = p.price ?? '';
+    $('#productOfferPrice').value = p.offerPrice ?? '';
+    $('#productInOffer').checked = !!p.inOffer;
+    $('#productStock').value = (p.stockControl || p.stock > 0) ? (p.stock ?? '') : '';
+    $('#productSizes').value = Array.isArray(p.sizes) ? p.sizes.join(', ') : '';
+    $('#productVariantType').value = (p.variantType === 'modelo' || p.variantType === 'model') ? 'modelo' : 'color';
+    $('#productVariants').value = formatVariants(p);
+    $('#productFeatured').checked = !!p.featured;
+    $('#productActive').checked = p.active !== false;
+    $('#productSoldOut').checked = p.soldOut === true;
+    productImages = Array.isArray(p.images) ? p.images.slice() : [];
+    renderImagePreview();
+    show($('#productCancel'), true);
+    $('#productSubmit').textContent = 'Actualizar producto';
+  }
 
-      <!-- Redes sociales -->
-      <section id="tab-redes" class="tab-panel card hidden">
-        <h2>Redes sociales</h2>
-        <p class="muted">Se muestran en la página pública solo si están activas y tienen una URL http/https válida.</p>
-        <form id="socialForm" class="form-grid">
-          <input id="socialId" type="hidden">
-          <label>Plataforma
-            <select id="socialPlatform">
-              <option value="instagram">Instagram</option>
-              <option value="facebook">Facebook</option>
-              <option value="tiktok">TikTok</option>
-              <option value="whatsapp">WhatsApp</option>
-              <option value="youtube">YouTube</option>
-              <option value="x">X / Twitter</option>
-              <option value="pinterest">Pinterest</option>
-              <option value="telegram">Telegram</option>
-              <option value="otra">Otra / personalizada</option>
-            </select>
-          </label>
-          <label>Etiqueta visible (opcional)
-            <input id="socialLabel" placeholder="Ej. Síguenos en Instagram">
-          </label>
-          <label>URL *
-            <input id="socialUrl" type="url" placeholder="https://instagram.com/tutienda" required>
-          </label>
-          <label>Orden
-            <input id="socialOrder" type="number" value="0" step="1">
-          </label>
-          <label class="check"><input id="socialActive" type="checkbox" checked> Activa</label>
-          <div class="form-actions full">
-            <button id="socialSubmit" class="btn btn-primary" type="submit">Guardar red social</button>
-            <button id="socialCancel" class="btn btn-secondary hidden" type="button">Cancelar</button>
-          </div>
-        </form>
-        <div class="table-wrap">
-          <table class="admin-table">
-            <thead><tr><th>Orden</th><th>Plataforma</th><th>Etiqueta</th><th>URL</th><th>Activa</th><th>Acciones</th></tr></thead>
-            <tbody id="socialList"></tbody>
-          </table>
-        </div>
-      </section>
+  async function saveProduct(e) {
+    e.preventDefault();
+    const name = $('#productName').value.trim();
+    const category = $('#productCategory').value;
+    const price = Number($('#productPrice').value);
+    if (!name || !category || !(price > 0)) {
+      alert('Completa nombre, categoría y precio de venta válido.');
+      return;
+    }
 
-      <!-- Backup -->
-      <section id="tab-backup" class="tab-panel card hidden">
-        <h2>Backup y restauración</h2>
-        <p>Exporta productos, categorías, configuración y redes sociales en JSON.</p>
-        <div class="form-actions">
-          <button id="exportBtn" class="btn btn-primary" type="button">Exportar JSON</button>
-          <label class="btn btn-secondary file-btn">Importar JSON
-            <input id="importInput" type="file" accept="application/json">
-          </label>
-        </div>
-        <p class="warning">Importar reemplaza todos los datos actuales. Haz primero una exportación.</p>
-      </section>
-    </section>
-  </main>
+    const costRaw = parseFloat($('#productCost').value);
+    const marginRaw = parseFloat($('#productMargin').value);
+    const costPrice = isFinite(costRaw) && costRaw >= 0 ? costRaw : 0;
+    const marginPercent = isFinite(marginRaw) && marginRaw >= 0 ? marginRaw : 0;
+    const variantType = $('#productVariantType').value === 'modelo' ? 'modelo' : 'color';
+    const variants = parseVariants($('#productVariants').value);
 
-  <script src="db.js?v=12"></script>
-  <script src="cloud.js?v=12"></script>
-  <script src="admin.js?v=12"></script>
-</body>
-</html>
+    const offerPrice = Number($('#productOfferPrice').value) || 0;
+    const inOffer = $('#productInOffer').checked && offerPrice > 0;
+    const existing = editingProductId ? products.find(p => p.id === editingProductId) : null;
+
+    const product = {
+      id: existing ? existing.id : JameryDB.uid('prod'),
+      name,
+      category,
+      description: $('#productDescription').value.trim(),
+      price,
+      costPrice,
+      marginPercent,
+      offerPrice,
+      inOffer,
+      images: productImages.slice(),
+      stock: Math.max(0, Number($('#productStock').value) || 0),
+      stockControl: $('#productStock').value !== '',
+      soldOut: $('#productSoldOut').checked,
+      shades: Array.isArray(existing?.shades) ? existing.shades : [],
+      sizes: $('#productSizes').value.split(',').map(s => s.trim()).filter(Boolean),
+      variantType,
+      variants,
+      colors: variants.map(v => v.name),
+      featured: $('#productFeatured').checked,
+      active: $('#productActive').checked,
+      createdAt: existing?.createdAt || new Date().toISOString()
+    };
+
+    await JameryDB.put('products', product);
+    await loadData();
+    resetProductForm();
+    alert('Producto guardado.');
+  }
+
+  /* ---------- Categorías ---------- */
+  function renderCategories() {
+    const tbody = $('#categoryList');
+    if (!tbody) return;
+    if (!categories.length) {
+      tbody.innerHTML = '<tr><td colspan="4">No hay categorías.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = categories
+      .slice().sort((a, b) => a.name.localeCompare(b.name))
+      .map(c => `<tr>
+        <td>${escapeHtml(c.name)}</td>
+        <td>${escapeHtml(c.slug)}</td>
+        <td>${c.active !== false ? 'Sí' : 'No'}</td>
+        <td class="actions">
+          <button type="button" class="btn-small" data-edit-category="${escapeHtml(c.id)}">Editar</button>
+          <button type="button" class="btn-small danger" data-delete-category="${escapeHtml(c.id)}">Eliminar</button>
+        </td>
+      </tr>`).join('');
+  }
+
+  function resetCategoryForm() {
+    $('#categoryForm')?.reset();
+    $('#categoryId').value = '';
+    $('#categoryActive').checked = true;
+    editingCategoryId = null;
+    show($('#categoryCancel'), false);
+    $('#categorySubmit').textContent = 'Guardar categoría';
+  }
+
+  function editCategory(id) {
+    const c = categories.find(x => x.id === id);
+    if (!c) return;
+    editingCategoryId = id;
+    $('#categoryId').value = c.id;
+    $('#categoryName').value = c.name || '';
+    $('#categorySlug').value = c.slug || '';
+    $('#categoryActive').checked = c.active !== false;
+    show($('#categoryCancel'), true);
+    $('#categorySubmit').textContent = 'Actualizar categoría';
+  }
+
+  async function saveCategory(e) {
+    e.preventDefault();
+    const name = $('#categoryName').value.trim();
+    if (!name) return alert('El nombre es obligatorio.');
+    const slug = slugify($('#categorySlug').value.trim() || name);
+    const existing = editingCategoryId ? categories.find(c => c.id === editingCategoryId) : null;
+    const category = {
+      id: existing ? existing.id : JameryDB.uid('cat'),
+      name,
+      slug,
+      active: $('#categoryActive').checked
+    };
+    await JameryDB.put('categories', category);
+    await loadData();
+    resetCategoryForm();
+    alert('Categoría guardada.');
+  }
+
+  /* ---------- Redes sociales ---------- */
+  function renderSocials() {
+    const tbody = $('#socialList');
+    if (!tbody) return;
+    if (!socials.length) {
+      tbody.innerHTML = '<tr><td colspan="6">No hay redes sociales configuradas.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = socials
+      .slice().sort((a, b) => (Number(a.order) || 0) - (Number(b.order) || 0))
+      .map(s => `<tr>
+        <td>${Number(s.order) || 0}</td>
+        <td>${escapeHtml(platformLabel(s.platform))}</td>
+        <td>${escapeHtml(s.label || '')}</td>
+        <td class="url-cell">${escapeHtml(s.url || '')}</td>
+        <td>${s.active !== false ? 'Sí' : 'No'}</td>
+        <td class="actions">
+          <button type="button" class="btn-small" data-edit-social="${escapeHtml(s.id)}">Editar</button>
+          <button type="button" class="btn-small danger" data-delete-social="${escapeHtml(s.id)}">Eliminar</button>
+        </td>
+      </tr>`).join('');
+  }
+
+  function resetSocialForm() {
+    $('#socialForm')?.reset();
+    $('#socialId').value = '';
+    $('#socialActive').checked = true;
+    $('#socialOrder').value = '0';
+    editingSocialId = null;
+    show($('#socialCancel'), false);
+    $('#socialSubmit').textContent = 'Guardar red social';
+  }
+
+  function editSocial(id) {
+    const s = socials.find(x => x.id === id);
+    if (!s) return;
+    editingSocialId = id;
+    $('#socialId').value = s.id;
+    $('#socialPlatform').value = s.platform || 'otra';
+    $('#socialLabel').value = s.label || '';
+    $('#socialUrl').value = s.url || '';
+    $('#socialOrder').value = s.order ?? 0;
+    $('#socialActive').checked = s.active !== false;
+    show($('#socialCancel'), true);
+    $('#socialSubmit').textContent = 'Actualizar red social';
+  }
+
+  async function saveSocial(e) {
+    e.preventDefault();
+    const platform = $('#socialPlatform').value;
+    const url = $('#socialUrl').value.trim();
+    if (!validUrl(url)) {
+      alert('La URL debe comenzar con http:// o https:// y ser válida.');
+      return;
+    }
+    const label = $('#socialLabel').value.trim() || platformLabel(platform);
+    const existing = editingSocialId ? socials.find(s => s.id === editingSocialId) : null;
+    const social = {
+      id: existing ? existing.id : JameryDB.uid('social'),
+      platform,
+      label,
+      url,
+      order: Number($('#socialOrder').value) || 0,
+      active: $('#socialActive').checked
+    };
+
+    if (existing) {
+      socials = socials.map(s => s.id === existing.id ? social : s);
+    } else {
+      socials.push(social);
+    }
+
+    settings.socials = socials;
+    await JameryDB.saveSettings(settings);
+    await loadData();
+    resetSocialForm();
+    alert('Red social guardada.');
+  }
+
+  /* ---------- Settings ---------- */
+  async function saveSettings(e) {
+    e.preventDefault();
+    const marginRaw = parseFloat($('#storeDefaultMargin').value);
+    const newDaysRaw = parseInt($('#storeNewDays').value, 10);
+    settings = {
+      ...settings,
+      storeName: $('#storeNameInput').value.trim() || 'Jamery Store',
+      whatsapp: $('#storeWhatsapp').value.replace(/\D/g, ''),
+      currency: $('#storeCurrency').value.trim() || '$',
+      defaultMargin: isFinite(marginRaw) && marginRaw >= 0 ? marginRaw : 30,
+      newDays: isFinite(newDaysRaw) && newDaysRaw >= 0 ? newDaysRaw : 14,
+      welcomeText: $('#storeWelcome').value.trim() || 'Compra, disfruta, siempre',
+      adminPin: $('#storeAdminPin').value.trim(),
+      socials
+    };
+    await JameryDB.saveSettings(settings);
+    fillSettings();
+    alert('Configuración guardada.');
+  }
+
+  /* ---------- Backup ---------- */
+  async function exportBackup() {
+    const data = await JameryDB.exportAll();
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `jamery-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  }
+
+  async function importBackup(e) {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const data = JSON.parse(text);
+      if (!confirm('Esto reemplazará todos los datos actuales. ¿Continuar?')) return;
+      await JameryDB.importAll(data);
+      await loadData();
+      alert('Copia importada correctamente.');
+    } catch (err) {
+      alert('No se pudo importar: ' + err.message);
+    } finally {
+      e.target.value = '';
+    }
+  }
+
+  /* ---------- Eventos ---------- */
+  function bindEvents() {
+    $('#pinForm')?.addEventListener('submit', e => {
+      e.preventDefault();
+      const pin = $('#pinInput').value;
+      if (pin === (settings?.adminPin || '')) {
+        sessionStorage.setItem('jamery_admin_ok', '1');
+        show($('#pinGate'), false);
+        show($('#adminApp'), true);
+        loadData();
+      } else {
+        alert('PIN incorrecto.');
+      }
+    });
+
+    $$('.tab').forEach(btn => {
+      btn.addEventListener('click', () => {
+        $$('.tab').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        $$('.tab-panel').forEach(p => p.classList.add('hidden'));
+        $('#tab-' + btn.dataset.tab)?.classList.remove('hidden');
+      });
+    });
+
+    $('#productForm')?.addEventListener('submit', saveProduct);
+    $('#productCancel')?.addEventListener('click', resetProductForm);
+
+    $('#productCost')?.addEventListener('input', recalcPriceFromCost);
+    $('#productMargin')?.addEventListener('input', recalcPriceFromCost);
+
+    $('#productImagesInput')?.addEventListener('change', async e => {
+      const files = Array.from(e.target.files || []);
+      for (const file of files) {
+        try {
+          const dataUrl = await resizeImage(file, 1000, 0.82);
+          productImages.push(dataUrl);
+        } catch (err) {
+          alert('Imagen omitida: ' + err.message);
+        }
+      }
+      e.target.value = '';
+      renderImagePreview();
+    });
+
+    $('#productImagesPreview')?.addEventListener('click', e => {
+      const btn = e.target.closest('[data-remove-image]');
+      if (!btn) return;
+      const idx = Number(btn.dataset.removeImage);
+      productImages.splice(idx, 1);
+      renderImagePreview();
+    });
+
+    $('#productList')?.addEventListener('click', async e => {
+      const toggle = e.target.closest('[data-toggle-soldout]');
+      if (toggle) {
+        const p = products.find(x => x.id === toggle.dataset.toggleSoldout);
+        if (!p) return;
+        const currentlySoldOut = isSoldOutProduct(p);
+        if (currentlySoldOut) {
+          p.soldOut = false;
+          if (p.stockControl && Number(p.stock) <= 0) p.stock = 1;
+        } else {
+          p.soldOut = true;
+        }
+        await JameryDB.put('products', p);
+        await loadData();
+        return;
+      }
+
+      const edit = e.target.closest('[data-edit-product]');
+      if (edit) { editProduct(edit.dataset.editProduct); return; }
+
+      const del = e.target.closest('[data-delete-product]');
+      if (del) {
+        if (!confirm('¿Eliminar este producto?')) return;
+        await JameryDB.delete('products', del.dataset.deleteProduct);
+        await loadData();
+      }
+    });
+
+    $('#categoryForm')?.addEventListener('submit', saveCategory);
+    $('#categoryCancel')?.addEventListener('click', resetCategoryForm);
+    $('#categoryList')?.addEventListener('click', async e => {
+      const edit = e.target.closest('[data-edit-category]');
+      if (edit) { editCategory(edit.dataset.editCategory); return; }
+      const del = e.target.closest('[data-delete-category]');
+      if (del) {
+        if (!confirm('¿Eliminar esta categoría? Los productos que la usen quedarán con su slug.')) return;
+        await JameryDB.delete('categories', del.dataset.deleteCategory);
+        await loadData();
+      }
+    });
+
+    $('#settingsForm')?.addEventListener('submit', saveSettings);
+
+    $('#socialForm')?.addEventListener('submit', saveSocial);
+    $('#socialCancel')?.addEventListener('click', resetSocialForm);
+    $('#socialList')?.addEventListener('click', async e => {
+      const edit = e.target.closest('[data-edit-social]');
+      if (edit) { editSocial(edit.dataset.editSocial); return; }
+      const del = e.target.closest('[data-delete-social]');
+      if (del) {
+        if (!confirm('¿Eliminar esta red social?')) return;
+        socials = socials.filter(s => s.id !== del.dataset.deleteSocial);
+        settings.socials = socials;
+        await JameryDB.saveSettings(settings);
+        await loadData();
+      }
+    });
+
+    $('#exportBtn')?.addEventListener('click', exportBackup);
+    $('#importInput')?.addEventListener('change', importBackup);
+  }
+
+  async function init() {
+    await JameryDB.init();
+    settings = await JameryDB.getSettings();
+    bindEvents();
+
+    if (JameryDB.isFallback()) $('#adminFallback')?.classList.remove('hidden');
+
+    if (settings.adminPin && sessionStorage.getItem('jamery_admin_ok') !== '1') {
+      show($('#pinGate'), true);
+      show($('#adminApp'), false);
+    } else {
+      show($('#pinGate'), false);
+      show($('#adminApp'), true);
+      await loadData();
+    }
+  }
+
+  document.addEventListener('DOMContentLoaded', init);
+})();
