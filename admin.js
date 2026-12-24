@@ -4,6 +4,7 @@
 
   const $ = (s, root = document) => root.querySelector(s);
   const $$ = (s, root = document) => Array.from(root.querySelectorAll(s));
+  const ui = window.JameryUI;
 
   let settings = null;
   let categories = [];
@@ -49,6 +50,15 @@
     if (el) el.classList.toggle('hidden', !visible);
   }
 
+  function setVal(id, val) {
+    const el = $('#' + id);
+    if (el) el.value = val ?? '';
+  }
+  function setCheck(id, val) {
+    const el = $('#' + id);
+    if (el) el.checked = !!val;
+  }
+
   function money(n) {
     const cur = settings?.currency || '$';
     return `${cur} ${Number(n || 0).toFixed(2)}`;
@@ -80,7 +90,56 @@
     });
   }
 
-  /* ---------- Estado nuevo / agotado ---------- */
+  function formatDescription(text) {
+    if (!text) return '';
+    let s = escapeHtml(text);
+    s = s.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+    s = s.replace(/(^|[\s(])_(.+?)_(?=[\s.,;:!?)]|$)/g, '$1<em>$2</em>');
+    s = s.replace(/(^|[\s(])\*(?!\*)(.+?)\*(?=[\s.,;:!?)]|$)/g, '$1<em>$2</em>');
+    const lines = s.split(/\r?\n/);
+    const html = lines.map(line => {
+      const t = line.trim();
+      if (!t) return '<br>';
+      if (/^[•\-\*]\s+/.test(t)) return `<div class="desc-li">${t.replace(/^[•\-\*]\s+/, '• ')}</div>`;
+      return `<div>${t}</div>`;
+    }).join('');
+    return `<div class="product-description">${html}</div>`;
+  }
+
+  function updateDescriptionPreview() {
+    const ta = $('#productDescription');
+    const prev = $('#descriptionPreview');
+    if (!ta || !prev) return;
+    prev.innerHTML = formatDescription(ta.value) || '<span class="muted small">Sin descripción...</span>';
+  }
+
+  function insertTextAtCursor(ta, text) {
+    if (!ta) return;
+    const start = ta.selectionStart ?? ta.value.length;
+    const end = ta.selectionEnd ?? ta.value.length;
+    const before = ta.value.slice(0, start);
+    const after = ta.value.slice(end);
+    ta.value = before + text + after;
+    const pos = start + text.length;
+    ta.selectionStart = ta.selectionEnd = pos;
+    ta.focus();
+    updateDescriptionPreview();
+  }
+
+  function wrapSelection(ta, prefix, suffix) {
+    if (!ta) return;
+    const start = ta.selectionStart ?? 0;
+    const end = ta.selectionEnd ?? 0;
+    const sel = ta.value.slice(start, end) || 'texto';
+    const before = ta.value.slice(0, start);
+    const after = ta.value.slice(end);
+    ta.value = before + prefix + sel + suffix + after;
+    ta.selectionStart = start + prefix.length;
+    ta.selectionEnd = start + prefix.length + sel.length;
+    ta.focus();
+    updateDescriptionPreview();
+  }
+
   function isNewProduct(p) {
     if (!p) return false;
     const days = Number(settings?.newDays ?? 14);
@@ -95,7 +154,6 @@
     return p.soldOut === true || (p.stockControl && Number(p.stock) <= 0);
   }
 
-  /* ---------- Variantes (color o modelo) ---------- */
   function parseVariants(str) {
     return String(str || '')
       .split(/[,\n]/)
@@ -124,7 +182,6 @@
     }).join(', ');
   }
 
-  /* ---------- Cálculo de precio por costo + % ganancia ---------- */
   function recalcPriceFromCost() {
     const costEl = $('#productCost');
     const marginEl = $('#productMargin');
@@ -140,7 +197,6 @@
     priceEl.value = calc.toFixed(2);
   }
 
-  /* ---------- Carga ---------- */
   async function loadData() {
     categories = await JameryDB.getAll('categories');
     products = await JameryDB.getAll('products');
@@ -163,13 +219,13 @@
       headerTagline.textContent = (settings.welcomeText || 'Compra, disfruta, siempre').toUpperCase();
     }
 
-    $('#storeNameInput').value = settings.storeName || '';
-    $('#storeWhatsapp').value = settings.whatsapp || '';
-    $('#storeCurrency').value = settings.currency || '$';
-    $('#storeDefaultMargin').value = settings.defaultMargin ?? 30;
-    $('#storeNewDays').value = settings.newDays ?? 14;
-    $('#storeWelcome').value = settings.welcomeText || 'Compra, disfruta, siempre';
-    $('#storeAdminPin').value = settings.adminPin || '';
+    setVal('storeNameInput', settings.storeName || '');
+    setVal('storeWhatsapp', settings.whatsapp || '');
+    setVal('storeCurrency', settings.currency || '$');
+    setVal('storeDefaultMargin', settings.defaultMargin ?? 30);
+    setVal('storeNewDays', settings.newDays ?? 14);
+    setVal('storeWelcome', settings.welcomeText || 'Compra, disfruta, siempre');
+    setVal('storeAdminPin', settings.adminPin || '');
   }
 
   function populateCategorySelect() {
@@ -178,14 +234,13 @@
     const current = sel.value;
     const opts = categories
       .slice()
-      .sort((a, b) => a.name.localeCompare(b.name))
+      .sort((a, b) => (Number(a.order) || 9999) - (Number(b.order) || 9999) || a.name.localeCompare(b.name))
       .map(c => `<option value="${escapeHtml(c.slug)}">${escapeHtml(c.name)}</option>`)
       .join('');
     sel.innerHTML = opts || '<option value="">Crea una categoría primero</option>';
     if (current && Array.from(sel.options).some(o => o.value === current)) sel.value = current;
   }
 
-  /* ---------- Productos ---------- */
   function renderImagePreview() {
     const wrap = $('#productImagesPreview');
     if (!wrap) return;
@@ -204,16 +259,21 @@
     const tbody = $('#productList');
     if (!tbody) return;
     if (!products.length) {
-      tbody.innerHTML = '<tr><td colspan="8">No hay productos.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="9">No hay productos.</td></tr>';
       return;
     }
-    tbody.innerHTML = products.map(p => {
+    const sorted = products.slice().sort((a, b) =>
+      (Number(a.order) || 9999) - (Number(b.order) || 9999) ||
+      String(b.createdAt).localeCompare(String(a.createdAt))
+    );
+    tbody.innerHTML = sorted.map(p => {
       const cost = (p.costPrice != null && p.costPrice !== '') ? money(p.costPrice) : '—';
       const margin = (p.marginPercent != null && p.marginPercent !== '') ? `${Number(p.marginPercent).toFixed(0)}%` : '—';
       const soldOut = isSoldOutProduct(p);
       const isNew = isNewProduct(p);
       return `
       <tr>
+        <td>${Number(p.order) || 0}</td>
         <td><img class="table-thumb" src="${escapeHtml((p.images && p.images[0]) || '')}" alt=""></td>
         <td>
           ${escapeHtml(p.name)}
@@ -229,7 +289,8 @@
         <td>${p.active !== false ? 'Sí' : 'No'}</td>
         <td class="actions">
           <button type="button" class="btn-small" data-edit-product="${escapeHtml(p.id)}">Editar</button>
-          <button type="button" class="btn-small" data-toggle-soldout="${escapeHtml(p.id)}">${soldOut ? 'Marcar disponible' : 'Marcar agotado'}</button>
+          <button type="button" class="btn-small" data-duplicate-product="${escapeHtml(p.id)}">Duplicar</button>
+          <button type="button" class="btn-small" data-toggle-soldout="${escapeHtml(p.id)}">${soldOut ? 'Disponible' : 'Agotado'}</button>
           <button type="button" class="btn-small danger" data-delete-product="${escapeHtml(p.id)}">Eliminar</button>
         </td>
       </tr>`;
@@ -239,107 +300,131 @@
   function resetProductForm() {
     const form = $('#productForm');
     if (form) form.reset();
-    $('#productId').value = '';
-    $('#productActive').checked = true;
-    $('#productSoldOut').checked = false;
-    $('#productCost').value = '';
-    $('#productMargin').value = settings?.defaultMargin ?? 30;
-    $('#productVariantType').value = 'color';
+    setVal('productId', '');
+    setCheck('productActive', true);
+    setCheck('productSoldOut', false);
+    setVal('productCost', '');
+    setVal('productMargin', settings?.defaultMargin ?? 30);
+    setVal('productOrder', 0);
+    setVal('productVariantType', 'color');
+    const ta = $('#productDescription');
+    if (ta) ta.value = '';
+    updateDescriptionPreview();
     productImages = [];
     editingProductId = null;
     renderImagePreview();
     show($('#productCancel'), false);
-    $('#productSubmit').textContent = 'Guardar producto';
+    const submit = $('#productSubmit');
+    if (submit) submit.textContent = 'Guardar producto';
   }
 
   function editProduct(id) {
     const p = products.find(x => x.id === id);
     if (!p) return;
     editingProductId = id;
-    $('#productId').value = p.id;
-    $('#productName').value = p.name || '';
-    $('#productCategory').value = p.category || '';
-    $('#productDescription').value = p.description || '';
-    $('#productCost').value = (p.costPrice != null && p.costPrice !== '') ? p.costPrice : '';
-    $('#productMargin').value = (p.marginPercent != null && p.marginPercent !== '') ? p.marginPercent : (settings?.defaultMargin ?? 30);
-    $('#productPrice').value = p.price ?? '';
-    $('#productOfferPrice').value = p.offerPrice ?? '';
-    $('#productInOffer').checked = !!p.inOffer;
-    $('#productStock').value = (p.stockControl || p.stock > 0) ? (p.stock ?? '') : '';
-    $('#productSizes').value = Array.isArray(p.sizes) ? p.sizes.join(', ') : '';
-    $('#productVariantType').value = (p.variantType === 'modelo' || p.variantType === 'model') ? 'modelo' : 'color';
-    $('#productVariants').value = formatVariants(p);
-    $('#productFeatured').checked = !!p.featured;
-    $('#productActive').checked = p.active !== false;
-    $('#productSoldOut').checked = p.soldOut === true;
+    setVal('productId', p.id);
+    setVal('productName', p.name || '');
+    setVal('productCategory', p.category || '');
+    setVal('productDescription', p.description || '');
+    updateDescriptionPreview();
+    setVal('productCost', (p.costPrice != null && p.costPrice !== '') ? p.costPrice : '');
+    setVal('productMargin', (p.marginPercent != null && p.marginPercent !== '') ? p.marginPercent : (settings?.defaultMargin ?? 30));
+    setVal('productPrice', p.price ?? '');
+    setVal('productOfferPrice', p.offerPrice ?? '');
+    setCheck('productInOffer', p.inOffer);
+    setVal('productStock', (p.stockControl || p.stock > 0) ? (p.stock ?? '') : '');
+    setVal('productSizes', Array.isArray(p.sizes) ? p.sizes.join(', ') : '');
+    setVal('productVariantType', (p.variantType === 'modelo' || p.variantType === 'model') ? 'modelo' : 'color');
+    setVal('productVariants', formatVariants(p));
+    setVal('productOrder', p.order ?? 0);
+    setCheck('productFeatured', p.featured);
+    setCheck('productActive', p.active !== false);
+    setCheck('productSoldOut', p.soldOut === true);
     productImages = Array.isArray(p.images) ? p.images.slice() : [];
     renderImagePreview();
     show($('#productCancel'), true);
-    $('#productSubmit').textContent = 'Actualizar producto';
+    const submit = $('#productSubmit');
+    if (submit) submit.textContent = 'Actualizar producto';
+  }
+
+  async function duplicateProduct(id) {
+    const p = products.find(x => x.id === id);
+    if (!p) return;
+    const copy = {
+      ...p,
+      id: JameryDB.uid('prod'),
+      name: `${p.name} (copia)`,
+      images: Array.isArray(p.images) ? p.images.slice() : [],
+      order: (Number(p.order) || 0) + 1,
+      createdAt: new Date().toISOString()
+    };
+    await JameryDB.put('products', copy);
+    await loadData();
+    ui.toast('Producto duplicado');
   }
 
   async function saveProduct(e) {
     e.preventDefault();
-    const name = $('#productName').value.trim();
-    const category = $('#productCategory').value;
-    const price = Number($('#productPrice').value);
+    const name = ($('#productName')?.value || '').trim();
+    const category = $('#productCategory')?.value || '';
+    const price = Number($('#productPrice')?.value);
     if (!name || !category || !(price > 0)) {
-      alert('Completa nombre, categoría y precio de venta válido.');
-      return;
+      return ui.alert('Completa nombre, categoría y precio de venta válido.');
     }
 
-    const costRaw = parseFloat($('#productCost').value);
-    const marginRaw = parseFloat($('#productMargin').value);
+    const costRaw = parseFloat($('#productCost')?.value);
+    const marginRaw = parseFloat($('#productMargin')?.value);
     const costPrice = isFinite(costRaw) && costRaw >= 0 ? costRaw : 0;
     const marginPercent = isFinite(marginRaw) && marginRaw >= 0 ? marginRaw : 0;
-    const variantType = $('#productVariantType').value === 'modelo' ? 'modelo' : 'color';
-    const variants = parseVariants($('#productVariants').value);
+    const variantType = $('#productVariantType')?.value === 'modelo' ? 'modelo' : 'color';
+    const variants = parseVariants($('#productVariants')?.value);
 
-    const offerPrice = Number($('#productOfferPrice').value) || 0;
-    const inOffer = $('#productInOffer').checked && offerPrice > 0;
+    const offerPrice = Number($('#productOfferPrice')?.value) || 0;
+    const inOffer = !!$('#productInOffer')?.checked && offerPrice > 0;
     const existing = editingProductId ? products.find(p => p.id === editingProductId) : null;
 
     const product = {
       id: existing ? existing.id : JameryDB.uid('prod'),
       name,
       category,
-      description: $('#productDescription').value.trim(),
+      description: ($('#productDescription')?.value || '').trim(),
       price,
       costPrice,
       marginPercent,
       offerPrice,
       inOffer,
       images: productImages.slice(),
-      stock: Math.max(0, Number($('#productStock').value) || 0),
-      stockControl: $('#productStock').value !== '',
-      soldOut: $('#productSoldOut').checked,
+      stock: Math.max(0, Number($('#productStock')?.value) || 0),
+      stockControl: ($('#productStock')?.value || '') !== '',
+      soldOut: !!$('#productSoldOut')?.checked,
       shades: Array.isArray(existing?.shades) ? existing.shades : [],
-      sizes: $('#productSizes').value.split(',').map(s => s.trim()).filter(Boolean),
+      sizes: ($('#productSizes')?.value || '').split(',').map(s => s.trim()).filter(Boolean),
       variantType,
       variants,
       colors: variants.map(v => v.name),
-      featured: $('#productFeatured').checked,
-      active: $('#productActive').checked,
+      order: Number($('#productOrder')?.value) || 0,
+      featured: !!$('#productFeatured')?.checked,
+      active: !!$('#productActive')?.checked,
       createdAt: existing?.createdAt || new Date().toISOString()
     };
 
     await JameryDB.put('products', product);
     await loadData();
     resetProductForm();
-    alert('Producto guardado.');
+    ui.toast('Producto guardado');
   }
 
-  /* ---------- Categorías ---------- */
   function renderCategories() {
     const tbody = $('#categoryList');
     if (!tbody) return;
     if (!categories.length) {
-      tbody.innerHTML = '<tr><td colspan="4">No hay categorías.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="5">No hay categorías.</td></tr>';
       return;
     }
     tbody.innerHTML = categories
-      .slice().sort((a, b) => a.name.localeCompare(b.name))
+      .slice().sort((a, b) => (Number(a.order) || 9999) - (Number(b.order) || 9999) || a.name.localeCompare(b.name))
       .map(c => `<tr>
+        <td>${Number(c.order) || 0}</td>
         <td>${escapeHtml(c.name)}</td>
         <td>${escapeHtml(c.slug)}</td>
         <td>${c.active !== false ? 'Sí' : 'No'}</td>
@@ -352,44 +437,48 @@
 
   function resetCategoryForm() {
     $('#categoryForm')?.reset();
-    $('#categoryId').value = '';
-    $('#categoryActive').checked = true;
+    setVal('categoryId', '');
+    setVal('categoryOrder', 0);
+    setCheck('categoryActive', true);
     editingCategoryId = null;
     show($('#categoryCancel'), false);
-    $('#categorySubmit').textContent = 'Guardar categoría';
+    const submit = $('#categorySubmit');
+    if (submit) submit.textContent = 'Guardar categoría';
   }
 
   function editCategory(id) {
     const c = categories.find(x => x.id === id);
     if (!c) return;
     editingCategoryId = id;
-    $('#categoryId').value = c.id;
-    $('#categoryName').value = c.name || '';
-    $('#categorySlug').value = c.slug || '';
-    $('#categoryActive').checked = c.active !== false;
+    setVal('categoryId', c.id);
+    setVal('categoryName', c.name || '');
+    setVal('categorySlug', c.slug || '');
+    setVal('categoryOrder', c.order ?? 0);
+    setCheck('categoryActive', c.active !== false);
     show($('#categoryCancel'), true);
-    $('#categorySubmit').textContent = 'Actualizar categoría';
+    const submit = $('#categorySubmit');
+    if (submit) submit.textContent = 'Actualizar categoría';
   }
 
   async function saveCategory(e) {
     e.preventDefault();
-    const name = $('#categoryName').value.trim();
-    if (!name) return alert('El nombre es obligatorio.');
-    const slug = slugify($('#categorySlug').value.trim() || name);
+    const name = ($('#categoryName')?.value || '').trim();
+    if (!name) return ui.alert('El nombre es obligatorio.');
+    const slug = slugify(($('#categorySlug')?.value || '').trim() || name);
     const existing = editingCategoryId ? categories.find(c => c.id === editingCategoryId) : null;
     const category = {
       id: existing ? existing.id : JameryDB.uid('cat'),
       name,
       slug,
-      active: $('#categoryActive').checked
+      order: Number($('#categoryOrder')?.value) || 0,
+      active: !!$('#categoryActive')?.checked
     };
     await JameryDB.put('categories', category);
     await loadData();
     resetCategoryForm();
-    alert('Categoría guardada.');
+    ui.toast('Categoría guardada');
   }
 
-  /* ---------- Redes sociales ---------- */
   function renderSocials() {
     const tbody = $('#socialList');
     if (!tbody) return;
@@ -414,82 +503,78 @@
 
   function resetSocialForm() {
     $('#socialForm')?.reset();
-    $('#socialId').value = '';
-    $('#socialActive').checked = true;
-    $('#socialOrder').value = '0';
+    setVal('socialId', '');
+    setCheck('socialActive', true);
+    setVal('socialOrder', 0);
     editingSocialId = null;
     show($('#socialCancel'), false);
-    $('#socialSubmit').textContent = 'Guardar red social';
+    const submit = $('#socialSubmit');
+    if (submit) submit.textContent = 'Guardar red social';
   }
 
   function editSocial(id) {
     const s = socials.find(x => x.id === id);
     if (!s) return;
     editingSocialId = id;
-    $('#socialId').value = s.id;
-    $('#socialPlatform').value = s.platform || 'otra';
-    $('#socialLabel').value = s.label || '';
-    $('#socialUrl').value = s.url || '';
-    $('#socialOrder').value = s.order ?? 0;
-    $('#socialActive').checked = s.active !== false;
+    setVal('socialId', s.id);
+    setVal('socialPlatform', s.platform || 'otra');
+    setVal('socialLabel', s.label || '');
+    setVal('socialUrl', s.url || '');
+    setVal('socialOrder', s.order ?? 0);
+    setCheck('socialActive', s.active !== false);
     show($('#socialCancel'), true);
-    $('#socialSubmit').textContent = 'Actualizar red social';
+    const submit = $('#socialSubmit');
+    if (submit) submit.textContent = 'Actualizar red social';
   }
 
   async function saveSocial(e) {
     e.preventDefault();
-    const platform = $('#socialPlatform').value;
-    const url = $('#socialUrl').value.trim();
+    const platform = $('#socialPlatform')?.value || 'otra';
+    const url = ($('#socialUrl')?.value || '').trim();
     if (!validUrl(url)) {
-      alert('La URL debe comenzar con http:// o https:// y ser válida.');
-      return;
+      return ui.alert('La URL debe comenzar con http:// o https:// y ser válida.');
     }
-    const label = $('#socialLabel').value.trim() || platformLabel(platform);
+    const label = ($('#socialLabel')?.value || '').trim() || platformLabel(platform);
     const existing = editingSocialId ? socials.find(s => s.id === editingSocialId) : null;
     const social = {
       id: existing ? existing.id : JameryDB.uid('social'),
       platform,
       label,
       url,
-      order: Number($('#socialOrder').value) || 0,
-      active: $('#socialActive').checked
+      order: Number($('#socialOrder')?.value) || 0,
+      active: !!$('#socialActive')?.checked
     };
 
-    if (existing) {
-      socials = socials.map(s => s.id === existing.id ? social : s);
-    } else {
-      socials.push(social);
-    }
+    if (existing) socials = socials.map(s => s.id === existing.id ? social : s);
+    else socials.push(social);
 
     settings.socials = socials;
     await JameryDB.saveSettings(settings);
     await loadData();
     resetSocialForm();
-    alert('Red social guardada.');
+    ui.toast('Red social guardada');
   }
 
-  /* ---------- Settings ---------- */
   async function saveSettings(e) {
     e.preventDefault();
-    const marginRaw = parseFloat($('#storeDefaultMargin').value);
-    const newDaysRaw = parseInt($('#storeNewDays').value, 10);
+    const marginRaw = parseFloat($('#storeDefaultMargin')?.value);
+    const newDaysRaw = parseInt($('#storeNewDays')?.value, 10);
     settings = {
       ...settings,
-      storeName: $('#storeNameInput').value.trim() || 'Jamery Store',
-      whatsapp: $('#storeWhatsapp').value.replace(/\D/g, ''),
-      currency: $('#storeCurrency').value.trim() || '$',
+      storeName: ($('#storeNameInput')?.value || '').trim() || 'Jamery Store',
+      whatsapp: ($('#storeWhatsapp')?.value || '').replace(/\D/g, ''),
+      currency: ($('#storeCurrency')?.value || '').trim() || '$',
       defaultMargin: isFinite(marginRaw) && marginRaw >= 0 ? marginRaw : 30,
       newDays: isFinite(newDaysRaw) && newDaysRaw >= 0 ? newDaysRaw : 14,
-      welcomeText: $('#storeWelcome').value.trim() || 'Compra, disfruta, siempre',
-      adminPin: $('#storeAdminPin').value.trim(),
+      welcomeText: ($('#storeWelcome')?.value || '').trim() || 'Compra, disfruta, siempre',
+      adminPin: ($('#storeAdminPin')?.value || '').trim(),
       socials
     };
     await JameryDB.saveSettings(settings);
     fillSettings();
-    alert('Configuración guardada.');
+    ui.toast('Configuración guardada');
   }
 
-  /* ---------- Backup ---------- */
   async function exportBackup() {
     const data = await JameryDB.exportAll();
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
@@ -506,29 +591,29 @@
     try {
       const text = await file.text();
       const data = JSON.parse(text);
-      if (!confirm('Esto reemplazará todos los datos actuales. ¿Continuar?')) return;
+      const ok = await ui.confirm('Esto reemplazará todos los datos actuales. ¿Continuar?', 'Importar copia');
+      if (!ok) return;
       await JameryDB.importAll(data);
       await loadData();
-      alert('Copia importada correctamente.');
+      ui.alert('Copia importada correctamente.', 'Listo');
     } catch (err) {
-      alert('No se pudo importar: ' + err.message);
+      ui.alert('No se pudo importar: ' + err.message, 'Error');
     } finally {
       e.target.value = '';
     }
   }
 
-  /* ---------- Eventos ---------- */
   function bindEvents() {
-    $('#pinForm')?.addEventListener('submit', e => {
+    $('#pinForm')?.addEventListener('submit', async e => {
       e.preventDefault();
-      const pin = $('#pinInput').value;
+      const pin = $('#pinInput')?.value || '';
       if (pin === (settings?.adminPin || '')) {
         sessionStorage.setItem('jamery_admin_ok', '1');
         show($('#pinGate'), false);
         show($('#adminApp'), true);
-        loadData();
+        await loadData();
       } else {
-        alert('PIN incorrecto.');
+        ui.alert('PIN incorrecto.', 'Acceso denegado');
       }
     });
 
@@ -544,6 +629,18 @@
     $('#productForm')?.addEventListener('submit', saveProduct);
     $('#productCancel')?.addEventListener('click', resetProductForm);
 
+    $('#productDescription')?.addEventListener('input', updateDescriptionPreview);
+    $('.desc-toolbar')?.addEventListener('click', e => {
+      const btn = e.target.closest('button');
+      if (!btn) return;
+      const ta = $('#productDescription');
+      if (!ta) return;
+      if (btn.dataset.format === 'bold') wrapSelection(ta, '**', '**');
+      if (btn.dataset.format === 'italic') wrapSelection(ta, '_', '_');
+      if (btn.dataset.format === 'bullet') insertTextAtCursor(ta, '\n• ');
+      if (btn.dataset.emoji) insertTextAtCursor(ta, btn.dataset.emoji);
+    });
+
     $('#productCost')?.addEventListener('input', recalcPriceFromCost);
     $('#productMargin')?.addEventListener('input', recalcPriceFromCost);
 
@@ -554,7 +651,7 @@
           const dataUrl = await resizeImage(file, 1000, 0.82);
           productImages.push(dataUrl);
         } catch (err) {
-          alert('Imagen omitida: ' + err.message);
+          ui.alert('Imagen omitida: ' + err.message, 'Aviso');
         }
       }
       e.target.value = '';
@@ -570,6 +667,9 @@
     });
 
     $('#productList')?.addEventListener('click', async e => {
+      const dup = e.target.closest('[data-duplicate-product]');
+      if (dup) { await duplicateProduct(dup.dataset.duplicateProduct); return; }
+
       const toggle = e.target.closest('[data-toggle-soldout]');
       if (toggle) {
         const p = products.find(x => x.id === toggle.dataset.toggleSoldout);
@@ -583,6 +683,7 @@
         }
         await JameryDB.put('products', p);
         await loadData();
+        ui.toast(currentlySoldOut ? 'Marcado como disponible' : 'Marcado como agotado');
         return;
       }
 
@@ -591,9 +692,11 @@
 
       const del = e.target.closest('[data-delete-product]');
       if (del) {
-        if (!confirm('¿Eliminar este producto?')) return;
+        const ok = await ui.confirm('¿Eliminar este producto permanentemente?', 'Eliminar producto');
+        if (!ok) return;
         await JameryDB.delete('products', del.dataset.deleteProduct);
         await loadData();
+        ui.toast('Producto eliminado');
       }
     });
 
@@ -604,9 +707,11 @@
       if (edit) { editCategory(edit.dataset.editCategory); return; }
       const del = e.target.closest('[data-delete-category]');
       if (del) {
-        if (!confirm('¿Eliminar esta categoría? Los productos que la usen quedarán con su slug.')) return;
+        const ok = await ui.confirm('¿Eliminar esta categoría? Los productos que la usen conservarán su slug.', 'Eliminar categoría');
+        if (!ok) return;
         await JameryDB.delete('categories', del.dataset.deleteCategory);
         await loadData();
+        ui.toast('Categoría eliminada');
       }
     });
 
@@ -619,11 +724,13 @@
       if (edit) { editSocial(edit.dataset.editSocial); return; }
       const del = e.target.closest('[data-delete-social]');
       if (del) {
-        if (!confirm('¿Eliminar esta red social?')) return;
+        const ok = await ui.confirm('¿Eliminar esta red social?', 'Eliminar red social');
+        if (!ok) return;
         socials = socials.filter(s => s.id !== del.dataset.deleteSocial);
         settings.socials = socials;
         await JameryDB.saveSettings(settings);
         await loadData();
+        ui.toast('Red social eliminada');
       }
     });
 
