@@ -377,14 +377,14 @@
         <div class="detail-image-wrap" id="detailImageWrap">
           <img id="detailImage" class="detail-main" src="${esc(image(p))}" alt="${esc(p.name)}" draggable="false">
         </div>
+        ${p.video ? `<video class="detail-video hidden" src="${esc(p.video)}" controls playsinline preload="metadata" aria-label="Video del producto"></video>` : ''}
         <div class="zoom-controls" aria-label="Zoom de la imagen">
           <button type="button" class="btn-small" data-zoom="-0.25" aria-label="Alejar">−</button>
           <input id="detailZoom" type="range" min="1" max="3" step="0.05" value="1" aria-label="Zoom">
           <button type="button" class="btn-small" data-zoom="0.25" aria-label="Acercar">+</button>
           <button type="button" class="btn-small" data-zoom-reset aria-label="Restablecer zoom">100%</button>
         </div>
-        ${p.images?.length > 1 ? `<div class="thumbs">${p.images.map((s, i) => `<button type="button" data-thumb="${i}" aria-label="Foto ${i + 1}"><img src="${esc(s)}" alt=""></button>`).join('')}</div>` : ''}
-        ${p.video ? `<video class="detail-video" src="${esc(p.video)}" controls playsinline preload="metadata" aria-label="Video del producto"></video>` : ''}
+        ${p.images?.length > 1 || p.video ? `<div class="thumbs">${p.images.map((s, i) => `<button type="button" data-thumb="${i}" aria-label="Foto ${i + 1}"><img src="${esc(s)}" alt=""></button>`).join('')}${p.video ? '<button type="button" class="video-thumb" data-video-thumb aria-label="Ver video">▶<span>Video</span></button>' : ''}</div>` : ''}
       </div>
       <div>
         <div class="detail-head">
