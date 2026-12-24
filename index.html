@@ -9,7 +9,7 @@
   <meta name="theme-color" content="#E91E8A">
   <script>try{document.documentElement.dataset.theme=localStorage.getItem('jamery_theme')||'day'}catch(e){}</script>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700&family=Gloock&display=swap">
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles.css?v=12">
 </head>
 <body>
   <header class="site-header">
@@ -52,7 +52,7 @@
         <label class="field">
           <span>Ordenar</span>
           <select id="sortSelect">
-            <option value="recent">Recientes</option>
+            <option value="recent">Recientes / Novedades</option>
             <option value="name">Nombre A-Z</option>
             <option value="price-asc">Precio menor</option>
             <option value="price-desc">Precio mayor</option>
@@ -112,89 +112,10 @@
     </div>
   </div>
 
-  <!-- Probador virtual -->
-  <div id="tryOnModal" class="modal hidden" role="dialog" aria-modal="true" aria-label="Probador virtual">
-    <div class="modal-card xlarge">
-      <div class="modal-header">
-        <h2>Probador virtual</h2>
-        <button class="close" type="button" data-close aria-label="Cerrar">×</button>
-      </div>
-      <div class="modal-body tryon-layout">
-        <div class="tryon-canvas-wrap">
-          <canvas id="tryOnCanvas" width="600" height="700"></canvas>
-          <div id="tryOnAiResult" class="ai-result hidden">
-            <img id="tryOnAiImage" alt="Resultado con IA">
-            <div class="form-actions">
-              <a id="tryOnAiDownload" class="btn btn-secondary" download="jamery-tryon.png">Descargar imagen</a>
-              <button id="tryOnAiBack" class="btn btn-secondary" type="button">Volver al ajuste manual</button>
-            </div>
-            <p class="muted small">Imagen generada por IA. El color puede variar ligeramente según la luz y la pantalla.</p>
-          </div>
-        </div>
-        <div class="tryon-controls">
-          <p id="tryOnPrivacy" class="privacy-note">Privacidad: tu foto se procesa localmente en el navegador. No se envía a ningún servidor.</p>
-          <label>Foto del cliente
-            <input id="tryOnPhoto" type="file" accept="image/*">
-          </label>
-          <label>Escala
-            <input id="tryOnScale" type="range" min="0.15" max="1.5" step="0.01" value="0.55">
-          </label>
-          <label>Posición X
-            <input id="tryOnX" type="range" min="-300" max="300" step="1" value="0">
-          </label>
-          <label>Posición Y
-            <input id="tryOnY" type="range" min="-350" max="350" step="1" value="0">
-          </label>
-          <label>Rotación
-            <input id="tryOnRotate" type="range" min="-45" max="45" step="1" value="0">
-          </label>
-          <label>Opacidad
-            <input id="tryOnOpacity" type="range" min="0.2" max="1" step="0.01" value="0.95">
-          </label>
-          <button id="tryOnReset" class="btn btn-secondary full" type="button">Restablecer ajustes</button>
-          <p id="tryOnStatus" class="muted small"></p>
-
-          <div class="ai-tryon hidden">
-            <label class="check">
-              <input id="tryOnConsent" type="checkbox">
-              Acepto enviar mi foto y la imagen del vestido a Google Gemini para generar la prueba con IA.
-            </label>
-            <button id="tryOnAiBtn" class="btn btn-primary full" type="button">✨ Probar con IA (foto realista)</button>
-            <p id="tryOnAiStatus" class="muted small" role="status"></p>
-          </div>
-
-          <p class="muted small">Limitación manual: ajuste 2D sin segmentación automática. Con IA se usa Gemini para integrar el vestido; el resultado puede variar según la foto, la luz y la cuota disponible.</p>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <div id="makeupModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="makeupTitle">
-    <div class="modal-card large">
-      <div class="modal-header"><h2 id="makeupTitle">Probador de maquillaje</h2>
-        <button class="close" type="button" data-close aria-label="Cerrar">×</button></div>
-      <div class="modal-body tryon-layout">
-        <canvas id="makeupCanvas" class="makeup-canvas" width="600" height="700"></canvas>
-        <div class="tryon-controls">
-          <p class="privacy-note">Tu foto se procesa en tu dispositivo y no se envía a ningún servidor.</p>
-          <label>Tu foto <input id="makeupPhoto" type="file" accept="image/*"></label>
-          <p id="makeupStatus" role="status"></p>
-          <div id="makeupShades" class="options"></div>
-          <label>Tono <input id="makeupColor" type="color"></label>
-          <label>Intensidad <input id="makeupIntensity" type="range" min="0.1" max="0.9" step="0.05" value="0.55"></label>
-          <label class="check"><input id="makeupOriginal" type="checkbox"> Ver foto sin maquillaje</label>
-          <p class="muted small">El color es referencial: cambia según la pantalla, la luz y tu piel.</p>
-        </div>
-      </div>
-    </div>
-  </div>
-
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="db.js?v=10"></script>
-  <script src="cloud.js?v=10"></script>
-  <script src="virtual-tryon.js?v=10"></script>
-  <script src="makeup-tryon.js?v=10"></script>
-  <script src="app.js?v=10"></script>
+  <script src="db.js?v=12"></script>
+  <script src="cloud.js?v=12"></script>
+  <script src="app.js?v=12"></script>
 </body>
 </html>
