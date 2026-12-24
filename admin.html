@@ -9,7 +9,7 @@
   <meta name="theme-color" content="#E91E8A">
   <script>try{document.documentElement.dataset.theme=localStorage.getItem('jamery_theme')||'day'}catch(e){}</script>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700&family=Gloock&display=swap">
-  <link rel="stylesheet" href="styles.css?v=13">
+  <link rel="stylesheet" href="styles.css?v=19">
 </head>
 <body class="admin-body">
   <header class="site-header">
@@ -19,6 +19,7 @@
         <span class="brand-tagline" id="headerTagline">COMPRA, DISFRUTA, SIEMPRE</span>
       </a>
       <div class="header-actions">
+        <button id="themeToggle" class="icon-btn" type="button" aria-pressed="false">🌙 Noche</button>
         <a class="icon-btn" href="index.html">Ver tienda</a>
       </div>
     </div>
@@ -271,8 +272,25 @@
     </section>
   </main>
 
-  <script src="db.js?v=13"></script>
-  <script src="cloud.js?v=13"></script>
-  <script src="admin.js?v=13"></script>
+  <script src="db.js?v=19"></script>
+  <script src="cloud.js?v=19"></script>
+  <script src="admin.js?v=19"></script>
+  <script>
+    (function () {
+      const root = document.documentElement;
+      const btn = document.getElementById('themeToggle');
+      const label = () => {
+        const night = root.dataset.theme === 'night';
+        btn.textContent = night ? '☀️ Día' : '🌙 Noche';
+        btn.setAttribute('aria-pressed', night);
+      };
+      btn.addEventListener('click', () => {
+        root.dataset.theme = root.dataset.theme === 'night' ? 'day' : 'night';
+        try { localStorage.setItem('jamery_theme', root.dataset.theme); } catch (_) {}
+        label();
+      });
+      label();
+    })();
+  </script>
 </body>
 </html>

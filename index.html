@@ -7,14 +7,33 @@
   <link rel="icon" type="image/png" href="assets/favicon.png">
   <link rel="apple-touch-icon" href="assets/favicon.png">
   <meta name="theme-color" content="#E91E8A">
+  <link rel="manifest" href="manifest.webmanifest">
+  <!-- Vista previa al compartir: cambia TU-DOMINIO por la dirección de tu tienda -->
+  <meta name="description" content="Maquillaje, vestidos, ropa, relojes y tomatodos. Pide por WhatsApp.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Jamery Store | Catálogo">
+  <meta property="og:description" content="Maquillaje, vestidos, ropa, relojes y tomatodos. Pide por WhatsApp.">
+  <meta property="og:url" content="https://TU-DOMINIO/">
+  <meta property="og:image" content="https://TU-DOMINIO/assets/logo-dia.png">
   <script>try{document.documentElement.dataset.theme=localStorage.getItem('jamery_theme')||'day'}catch(e){}</script>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700&family=Gloock&display=swap">
-  <link rel="stylesheet" href="styles.css?v=13">
+  <link rel="stylesheet" href="styles.css?v=19">
 </head>
 <body>
+  <div id="cover" class="cover" role="dialog" aria-modal="true" aria-label="Bienvenida">
+    <div class="cover-door left"></div><div class="cover-door right"></div>
+    <div class="cover-content">
+      <img class="cover-logo logo-day" src="assets/logo-dia.png" alt="" onerror="this.remove()"><img class="cover-logo logo-night" src="assets/logo-noche.png" alt="" onerror="this.remove()">
+      <p id="coverText" class="hero-tagline"></p>
+      <button id="enterStore" class="btn btn-primary hero-cta" type="button">Entrar al catálogo</button>
+    </div>
+  </div>
+  <script>try{if(sessionStorage.getItem('jamery_cover')||location.search||location.hash)document.getElementById('cover').remove()}catch(e){}</script>
+
   <header class="site-header">
     <div class="header-inner">
       <a class="brand brand-text" href="index.html" aria-label="Jamery Store">
+        <img class="brand-logo" src="assets/favicon.png" alt="" onerror="this.remove()">
         <span class="brand-name" id="headerStoreName">Jamery Store</span>
         <span class="brand-tagline" id="headerTagline">COMPRA, DISFRUTA, SIEMPRE</span>
       </a>
@@ -22,6 +41,7 @@
         <button id="themeToggle" class="icon-btn" type="button" aria-pressed="false">🌙 Noche</button>
         <button id="favButton" class="icon-btn cart-btn" type="button">❤️ Favoritos <span id="favCount">0</span></button>
         <button id="cartButton" class="icon-btn cart-btn" type="button">🛒 Carrito <span id="cartCount">0</span></button>
+        <button id="installBtn" class="icon-btn hidden" type="button">📲 Instalar</button>
         <a class="icon-btn" href="admin.html">Admin</a>
       </div>
     </div>
@@ -38,7 +58,14 @@
       </div>
       <p id="welcomeText" class="hero-tagline">COMPRA, DISFRUTA, SIEMPRE</p>
       <div id="socialBar" class="social-bar" hidden></div>
+      <a class="btn btn-primary hero-cta" href="#catalogo">Ver catálogo</a>
     </section>
+
+    <ul class="perks">
+      <li><strong>Pide por WhatsApp</strong><span>Arma tu carrito y envía el pedido</span></li>
+      <li><strong>Paga como prefieras</strong><span>Yape, Plin, transferencia o efectivo contra entrega</span></li>
+      <li><strong>Elige tu entrega</strong><span>Envío a domicilio o recojo coordinado</span></li>
+    </ul>
 
     <div id="fallbackBanner" class="warning hidden">
       IndexedDB no está disponible. La tienda funciona con localStorage; los datos son locales y limitados.
@@ -53,7 +80,7 @@
       <div id="recentList" class="recent-scroll"></div>
     </section>
 
-    <section class="catalog-controls">
+    <section id="catalogo" class="catalog-controls">
       <div class="control-row">
         <label class="field grow">
           <span>Buscar</span>
@@ -81,9 +108,17 @@
     </section>
 
     <section>
+      <p id="resultCount" class="result-count" aria-live="polite"></p>
       <div id="productGrid" class="product-grid"></div>
     </section>
   </main>
+
+  <footer class="site-footer">
+    <strong>Jamery Store</strong>
+    <p id="footerText"></p>
+    <p>© <span id="year"></span></p>
+  </footer>
+  <button id="toTop" class="to-top hidden" type="button" aria-label="Volver arriba">↑</button>
 
   <!-- Detalle de producto -->
   <div id="detailModal" class="modal hidden" role="dialog" aria-modal="true" aria-label="Detalle de producto">
@@ -139,8 +174,9 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="db.js?v=13"></script>
-  <script src="cloud.js?v=13"></script>
-  <script src="app.js?v=13"></script>
+  <script src="db.js?v=19"></script>
+  <script src="cloud.js?v=19"></script>
+  <script src="app.js?v=19"></script>
+  <script src="extras.js?v=19"></script>
 </body>
 </html>
