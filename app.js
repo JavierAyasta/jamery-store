@@ -1,4 +1,4 @@
-/* Jamery Store - Catálogo público (nunca muestra costo ni margen) */
+/* Jamery Store - Catálogo público (sin probadores; nunca muestra costo ni margen) */
 (function () {
   'use strict';
   const $ = s => document.querySelector(s);
@@ -12,7 +12,29 @@
   const priceHtml = p => `<p class="price">${money(price(p))}${onSale(p) ? `<del>${money(p.price)}</del>` : ''}</p>`;
   const catName = slug => (categories.find(c => c.slug === slug)?.name) || slug;
 
-  const left = p => p.stockControl || p.stock > 0 ? Number(p.stock) : Infinity;
+  const isNew = p => {
+    if (!p || p.active === false) return false;
+    const days = Number(settings?.newDays ?? 14);
+    if (!(days > 0) || !p.createdAt) return false;
+    const created = new Date(p.createdAt).getTime();
+    if (!isFinite(created)) return false;
+    return (Date.now() - created) / 86400000 <= days;
+  };
+
+  const isSoldOut = p => {
+    if (!p) return true;
+    if (p.soldOut === true) return true;
+    if (p.stockControl && Number(p.stock) <= 0) return true;
+    return false;
+  };
+
+  const left = p => {
+    if (!p || isSoldOut(p)) return 0;
+    if (p.stockControl) return Math.max(0, Number(p.stock) || 0);
+    if (Number(p.stock) > 0) return Number(p.stock);
+    return Infinity;
+  };
+
   const inCart = id => cart.reduce((n, i) => n + (i.id === id ? i.qty : 0), 0);
   const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
 
@@ -42,19 +64,33 @@
     const recent = (a, b) => String(b.createdAt).localeCompare(String(a.createdAt));
     const sorts = {
       recent, name: (a, b) => a.name.localeCompare(b.name),
-      'price-asc': (a, b) => price(a) - price(b), 'price-desc': (a, b) => price(b) - price(a),
+      'price-asc': (a, b) => price(a) - price(b),
+      'price-desc': (a, b) => price(b) - price(a),
       offer: (a, b) => onSale(b) - onSale(a) || recent(a, b)
     };
-    const list = products.filter(p => (!category || p.category === category) && norm(p.name + ' ' + p.description).includes(q))
+    const list = products
+      .filter(p => (!category || p.category === category) && norm(p.name + ' ' + p.description).includes(q))
       .sort(sorts[$('#sortSelect').value]);
-    $('#productGrid').innerHTML = list.map(p => `<article class="product">
-      <button type="button" class="product-photo" data-view="${esc(p.id)}" aria-label="Ver ${esc(p.name)}">
-        <img src="${esc(image(p))}" alt="" loading="lazy">
-        ${onSale(p) ? `<span class="badge">-${Math.round((1 - p.offerPrice / p.price) * 100)}%</span>` : ''}
-      </button>
-      <h3>${esc(p.name)}</h3>${priceHtml(p)}${left(p) < 1 ? '<p class="muted">Agotado</p>' : ''}
-      <button type="button" class="btn btn-secondary" data-view="${esc(p.id)}">Ver producto</button>
-    </article>`).join('') || '<p class="empty">No encontramos productos. Prueba otra búsqueda o categoría.</p>';
+
+    $('#productGrid').innerHTML = list.map(p => {
+      const soldOut = isSoldOut(p);
+      const newBadge = isNew(p) && !soldOut;
+      const discount = onSale(p) && !soldOut ? Math.round((1 - p.offerPrice / p.price) * 100) : 0;
+      return `<article class="product ${soldOut ? 'soldout' : ''}">
+        <button type="button" class="product-photo" data-view="${esc(p.id)}" aria-label="Ver ${esc(p.name)}">
+          <img src="${esc(image(p))}" alt="" loading="lazy">
+          <div class="badges">
+            ${soldOut ? '<span class="badge soldout">Agotado</span>' : ''}
+            ${newBadge ? '<span class="badge new">Nuevo ingreso</span>' : ''}
+          </div>
+          ${discount > 0 ? `<span class="badge">-${discount}%</span>` : ''}
+        </button>
+        <h3>${esc(p.name)}</h3>
+        ${priceHtml(p)}
+        ${soldOut ? '<p class="muted small">Agotado</p>' : ''}
+        <button type="button" class="btn btn-secondary" data-view="${esc(p.id)}">Ver producto</button>
+      </article>`;
+    }).join('') || '<p class="empty">No encontramos productos. Prueba otra búsqueda o categoría.</p>';
   }
 
   /* ---------- Variantes color / modelo ---------- */
@@ -85,7 +121,9 @@
   }
 
   function select(label, id, values) {
-    return values?.length ? `<label>${label}<select id="${id}">${values.map(v => `<option>${esc(v)}</option>`).join('')}</select></label>` : '';
+    return values?.length
+      ? `<label>${label}<select id="${id}">${values.map(v => `<option>${esc(v)}</option>`).join('')}</select></label>`
+      : '';
   }
 
   /* ---------- Zoom e interacción de imagen en detalle ---------- */
@@ -192,7 +230,8 @@
 
   function showDetail(id) {
     const p = byId(id); if (!p) return;
-    const tryable = ['vestidos', 'ropa'].includes(p.category);
+    const soldOut = isSoldOut(p);
+
     $('#detailContent').innerHTML = `<div class="detail">
       <div>
         <div class="detail-image-wrap" id="detailImageWrap">
@@ -207,13 +246,14 @@
         ${p.images?.length > 1 ? `<div class="thumbs">${p.images.map((s, i) => `<button type="button" data-thumb="${i}" aria-label="Foto ${i + 1}"><img src="${esc(s)}" alt=""></button>`).join('')}</div>` : ''}
       </div>
       <div>
-        <h3>${esc(p.name)}</h3>${priceHtml(p)}<p>${esc(p.description)}</p>
+        <h3>${esc(p.name)}</h3>
+        ${soldOut ? '<p class="soldout-note">Este producto está agotado.</p>' : ''}
+        ${priceHtml(p)}
+        <p>${esc(p.description)}</p>
         ${variantSelectHtml(p)}
         ${select('Talla', 'optSize', p.sizes)}
-        <button type="button" class="btn btn-primary" data-add="${esc(p.id)}" ${left(p) < 1 ? 'disabled' : ''}>${left(p) < 1 ? 'Agotado' : 'Agregar al carrito'}</button>
+        <button type="button" class="btn btn-primary" data-add="${esc(p.id)}" ${soldOut ? 'disabled' : ''}>${soldOut ? 'Agotado' : 'Agregar al carrito'}</button>
         <button type="button" class="btn" data-share="${esc(p.id)}">Compartir producto</button>
-        ${JameryMakeup.typeOf(p) ? `<button type="button" class="btn btn-secondary" data-makeup="${esc(p.id)}">Probar el tono en mi foto</button>` : ''}
-        ${tryable ? `<button type="button" class="btn btn-secondary" data-try="${esc(p.id)}">Probar con mi foto</button>` : ''}
       </div>
     </div>`;
     $('#detailContent').dataset.id = id;
@@ -284,7 +324,9 @@
   function totals() {
     return cart.reduce((t, i) => {
       const p = byId(i.id);
-      t.sub += p.price * i.qty; t.total += price(p) * i.qty; return t;
+      t.sub += p.price * i.qty;
+      t.total += price(p) * i.qty;
+      return t;
     }, { sub: 0, total: 0 });
   }
   function renderCart() {
@@ -373,40 +415,33 @@
     categories = await JameryDB.getAll('categories');
     products = (await JameryDB.getAll('products')).filter(p => p.active !== false);
     try { cart = JSON.parse(localStorage.getItem('jamery_cart')) || []; } catch (_) {}
-    cart = cart.filter(i => { const p = byId(i.id); if (!p) return false; i.qty = Math.min(i.qty, left(p)); return i.qty > 0; });
+    cart = cart.filter(i => {
+      const p = byId(i.id);
+      if (!p) return false;
+      i.qty = Math.min(i.qty, left(p));
+      return i.qty > 0;
+    });
 
     $('#headerStoreName').textContent = $('#storeName').textContent = settings.storeName;
     $('#headerTagline').textContent = $('#welcomeText').textContent = settings.welcomeText;
     if (JameryDB.isFallback()) $('#fallbackBanner').classList.remove('hidden');
-    const socials = settings.socials.filter(s => s.active !== false && /^https?:\/\//i.test(s.url))
+
+    const socials = settings.socials
+      .filter(s => s.active !== false && /^https?:\/\//i.test(s.url))
       .sort((a, b) => a.order - b.order);
     $('#socialBar').innerHTML = socials.map(s => `<a class="icon-btn" href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.label)}</a>`).join('');
     $('#socialBar').hidden = !socials.length;
 
-    JameryTryOn.init({
-      modalId: 'tryOnModal',
-      canvasId: 'tryOnCanvas',
-      photoInputId: 'tryOnPhoto',
-      resetId: 'tryOnReset',
-      statusId: 'tryOnStatus',
-      scaleId: 'tryOnScale',
-      xId: 'tryOnX',
-      yId: 'tryOnY',
-      rotateId: 'tryOnRotate',
-      opacityId: 'tryOnOpacity',
-      privacyId: 'tryOnPrivacy',
-      consentId: 'tryOnConsent',
-      aiBtnId: 'tryOnAiBtn',
-      aiStatusId: 'tryOnAiStatus',
-      aiResultId: 'tryOnAiResult',
-      aiImageId: 'tryOnAiImage',
-      aiDownloadId: 'tryOnAiDownload',
-      aiBackId: 'tryOnAiBack'
-    });
     themeLabel(); renderChips(); renderGrid(); renderCart();
-    const fromLink = () => { if (location.hash.startsWith('#producto-')) { closeModalsKeepHash(); showDetail(location.hash.slice(10)); } };
-    const closeModalsKeepHash = () => document.querySelectorAll('.modal').forEach(m => m.classList.add('hidden'));
-    fromLink(); window.addEventListener('hashchange', fromLink);
+
+    const fromLink = () => {
+      if (location.hash.startsWith('#producto-')) {
+        document.querySelectorAll('.modal').forEach(m => m.classList.add('hidden'));
+        showDetail(location.hash.slice(10));
+      }
+    };
+    fromLink();
+    window.addEventListener('hashchange', fromLink);
 
     $('#searchInput').addEventListener('input', renderGrid);
     $('#sortSelect').addEventListener('change', renderGrid);
@@ -418,18 +453,23 @@
       try { localStorage.setItem('jamery_theme', root.dataset.theme); } catch (_) {}
       themeLabel();
     });
+
     document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModals(); });
     document.addEventListener('click', e => {
       if (e.target.matches('.modal') || e.target.closest('[data-close]')) return closeModals();
       const b = e.target.closest('button'); if (!b) return;
       const d = b.dataset;
+
       if (d.cat !== undefined) { category = d.cat; renderChips(); renderGrid(); }
       if (d.view) showDetail(d.view);
       if (d.share) shareProduct(d.share);
+
       if (d.add) {
         const p = byId(d.add);
         if (!p) return;
+        if (isSoldOut(p)) return toast('Producto agotado');
         if (inCart(d.add) >= left(p)) return toast('No hay más unidades disponibles');
+
         let variantName = '';
         const sel = $('#optVariant');
         if (sel) {
@@ -442,27 +482,14 @@
         if (found) found.qty++; else cart.push({ ...item, qty: 1 });
         saveCart(); closeModals(); toast('Agregado al carrito');
       }
+
       if (d.qty !== undefined) {
         const i = cart[d.qty];
-        if (d.d > 0 && inCart(i.id) >= left(byId(i.id))) return toast('No hay más unidades disponibles');
+        const p = byId(i.id);
+        if (d.d > 0 && inCart(i.id) >= left(p)) return toast('No hay más unidades disponibles');
         i.qty += Number(d.d);
         if (i.qty < 1) cart.splice(d.qty, 1);
         saveCart();
-      }
-      if (d.makeup) {
-        const p = byId(d.makeup);
-        const sel = $('#optVariant');
-        let chosen = null;
-        if (sel) chosen = getVariants(p)[Number(sel.value)] || null;
-        closeModals();
-        JameryMakeup.open(chosen && chosen.color ? { ...p, makeupColor: chosen.color } : p);
-        openModal('#makeupModal');
-      }
-      if (d.try) {
-        const p = byId(d.try);
-        closeModals();
-        const tryImg = p.tryOnImage || image(p);
-        JameryTryOn.open({ ...p, image: tryImg, catalogImage: image(p) });
       }
     });
   }
