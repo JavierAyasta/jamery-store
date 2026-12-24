@@ -15,8 +15,12 @@
       headers: { apikey: KEY, 'Content-Type': 'application/json' },
       body: JSON.stringify(body)
     });
-    if (!r.ok) throw new Error('No se pudo iniciar sesión');
-    session = await r.json();
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) {
+      const msg = data.error_description || data.msg || data.message || 'No se pudo iniciar sesión';
+      throw new Error(msg);
+    }
+    session = data;
     sessionStorage.setItem('jamery_session', JSON.stringify(session));
   }
 
@@ -47,7 +51,6 @@
     return list.map(p => ({ ...p, ...costs.find(c => c.id === p.id)?.data }));
   }
 
-  /* Sube JPEG, PNG o WebP a Supabase Storage conservando su MIME */
   async function upload(src) {
     const m = /^data:(image\/(?:jpeg|jpg|png|webp));base64,/.exec(src || '');
     if (!m) return src;
@@ -67,7 +70,6 @@
     const { costPrice, marginPercent, adminPin, ...data } = value;
     if (store === 'products') {
       data.images = await Promise.all((data.images || []).map(upload));
-      if (data.tryOnImage) data.tryOnImage = await upload(data.tryOnImage);
       await upsert('private_items', { id: data.id, data: { costPrice, marginPercent } });
     }
     await upsert('items', { store, id: idOf(store, data), data });
@@ -89,6 +91,8 @@
       currency: 'S/',
       welcomeText: 'Compra, disfruta, siempre.',
       whatsapp: '',
+      defaultMargin: 30,
+      newDays: 14,
       ...s,
       adminPin: '',
       socials: s?.socials || []
@@ -149,30 +153,4 @@
     exportAll,
     importAll
   });
-
-  /* Puente para el probador con IA.
-     La API key de Gemini vive SOLO en la Edge Function de Supabase. */
-  window.JameryAI = {
-    enabled: true,
-    tryOn: async ({ personImage, garmentImage, prompt }) => {
-      const r = await fetch(`${URL_BASE}/functions/v1/tryon`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          apikey: KEY,
-          Authorization: `Bearer ${KEY}`
-        },
-        body: JSON.stringify({ personImage, garmentImage, prompt })
-      });
-      const data = await r.json().catch(() => ({}));
-      if (!r.ok) {
-        const msg = typeof data.error === 'string'
-          ? data.error
-          : (data.error?.message || JSON.stringify(data.error || data));
-        throw new Error(msg || `Error ${r.status}`);
-      }
-      if (!data.image) throw new Error('La IA no devolvió imagen');
-      return data.image;
-    }
-  };
 })();
