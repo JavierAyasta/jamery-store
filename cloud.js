@@ -53,10 +53,10 @@
   }
 
   async function upload(src) {
-    const m = /^data:(image\/(?:jpeg|jpg|png|webp));base64,/.exec(src || '');
+    const m = /^data:(image\/(?:jpeg|jpg|png|webp)|video\/(?:mp4|webm));base64,/.exec(src || '');
     if (!m) return src;
     const mime = m[1] === 'image/jpg' ? 'image/jpeg' : m[1];
-    const ext = mime === 'image/png' ? 'png' : mime === 'image/webp' ? 'webp' : 'jpg';
+    const ext = mime === 'image/jpeg' ? 'jpg' : mime.split('/')[1];
     const name = crypto.randomUUID() + '.' + ext;
     const blob = await (await fetch(src)).blob();
     await api('/storage/v1/object/fotos/' + name, {
@@ -71,6 +71,7 @@
     const { costPrice, marginPercent, adminPin, ...data } = value;
     if (store === 'products') {
       data.images = await Promise.all((data.images || []).map(upload));
+      if (data.video) data.video = await upload(data.video);
       await upsert('private_items', { id: data.id, data: { costPrice, marginPercent } });
     }
     await upsert('items', { store, id: idOf(store, data), data });

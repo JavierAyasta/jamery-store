@@ -298,6 +298,7 @@
   }
 
   function resetProductForm() {
+    JameryVideo.set('');
     const form = $('#productForm');
     if (form) form.reset();
     setVal('productId', '');
@@ -341,6 +342,7 @@
     setCheck('productActive', p.active !== false);
     setCheck('productSoldOut', p.soldOut === true);
     productImages = Array.isArray(p.images) ? p.images.slice() : [];
+    JameryVideo.set(p.video);
     renderImagePreview();
     show($('#productCancel'), true);
     const submit = $('#productSubmit');
@@ -394,6 +396,7 @@
       offerPrice,
       inOffer,
       images: productImages.slice(),
+      video: JameryVideo.get(),
       stock: Math.max(0, Number($('#productStock')?.value) || 0),
       stockControl: ($('#productStock')?.value || '') !== '',
       soldOut: !!$('#productSoldOut')?.checked,

@@ -384,6 +384,7 @@
           <button type="button" class="btn-small" data-zoom-reset aria-label="Restablecer zoom">100%</button>
         </div>
         ${p.images?.length > 1 ? `<div class="thumbs">${p.images.map((s, i) => `<button type="button" data-thumb="${i}" aria-label="Foto ${i + 1}"><img src="${esc(s)}" alt=""></button>`).join('')}</div>` : ''}
+        ${p.video ? `<video class="detail-video" src="${esc(p.video)}" controls playsinline preload="metadata" aria-label="Video del producto"></video>` : ''}
       </div>
       <div>
         <div class="detail-head">

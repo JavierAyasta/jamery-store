@@ -126,3 +126,12 @@
     });
   }).observe(source, { childList: true });
 })();
+
+/* Pausa el video al cerrar el detalle */
+(function () {
+  'use strict';
+  const modal = document.getElementById('detailModal');
+  new MutationObserver(() => {
+    if (modal.classList.contains('hidden')) modal.querySelectorAll('video').forEach(v => v.pause());
+  }).observe(modal, { attributes: true, attributeFilter: ['class'] });
+})();
