@@ -1,6 +1,5 @@
 /* Jamery Store - Capa de persistencia
-   IndexedDB principal + fallback localStorage.
-   Expone window.JameryDB para poder migrar después a backend. */
+   IndexedDB principal + fallback localStorage. */
 (function () {
   'use strict';
 
@@ -18,6 +17,8 @@
     currency: '$',
     welcomeText: 'Compra, disfruta, siempre.',
     adminPin: '',
+    defaultMargin: 30,
+    newDays: 14,
     socials: []
   };
 
@@ -55,7 +56,7 @@
       description: 'Labial de larga duración con acabado mate y tono rosa intenso.',
       price: 12.99, offerPrice: 9.99, inOffer: true,
       images: [seedImage('Labial', '#F8BBD0', '#E91E8A')],
-      stock: 20, sizes: [], colors: ['Rosa'], featured: true, active: true,
+      stock: 20, soldOut: false, sizes: [], colors: ['Rosa'], featured: true, active: true,
       createdAt: new Date().toISOString()
     },
     {
@@ -63,7 +64,7 @@
       description: 'Vestido ligero floral ideal para día o noche. Diseño original Jamery.',
       price: 39.99, offerPrice: 29.99, inOffer: true,
       images: [seedImage('Vestido', '#FCE4EC', '#C21875')],
-      stock: 8, sizes: ['S', 'M', 'L'], colors: ['Rosa'], featured: true, active: true,
+      stock: 8, soldOut: false, sizes: ['S', 'M', 'L'], colors: ['Rosa'], featured: true, active: true,
       createdAt: new Date().toISOString()
     },
     {
@@ -71,7 +72,7 @@
       description: 'Reloj elegante con detalles dorados y correa ajustable.',
       price: 49.99, offerPrice: 0, inOffer: false,
       images: [seedImage('Reloj', '#D4AF37', '#333333')],
-      stock: 5, sizes: [], colors: ['Dorado'], featured: false, active: true,
+      stock: 5, soldOut: false, sizes: [], colors: ['Dorado'], featured: false, active: true,
       createdAt: new Date().toISOString()
     },
     {
@@ -79,7 +80,7 @@
       description: 'Tomatodo de acero inoxidable, mantiene la temperatura por horas.',
       price: 18.50, offerPrice: 0, inOffer: false,
       images: [seedImage('Tomatodo', '#BDBDBD', '#121212')],
-      stock: 15, sizes: [], colors: ['Gris'], featured: false, active: true,
+      stock: 15, soldOut: false, sizes: [], colors: ['Gris'], featured: false, active: true,
       createdAt: new Date().toISOString()
     }
   ];
@@ -100,15 +101,9 @@
       const req = indexedDB.open(DB_NAME, DB_VERSION);
       req.onupgradeneeded = () => {
         const db = req.result;
-        if (!db.objectStoreNames.contains('categories')) {
-          db.createObjectStore('categories', { keyPath: 'id' });
-        }
-        if (!db.objectStoreNames.contains('products')) {
-          db.createObjectStore('products', { keyPath: 'id' });
-        }
-        if (!db.objectStoreNames.contains('settings')) {
-          db.createObjectStore('settings', { keyPath: 'key' });
-        }
+        if (!db.objectStoreNames.contains('categories')) db.createObjectStore('categories', { keyPath: 'id' });
+        if (!db.objectStoreNames.contains('products')) db.createObjectStore('products', { keyPath: 'id' });
+        if (!db.objectStoreNames.contains('settings')) db.createObjectStore('settings', { keyPath: 'key' });
       };
       req.onsuccess = () => resolve(req.result);
       req.onerror = () => reject(req.error || new Error('Error abriendo IndexedDB'));
@@ -220,13 +215,9 @@
 
   async function seedIfEmpty() {
     const cats = await getAll('categories');
-    if (!cats.length) {
-      for (const c of DEFAULT_CATEGORIES) await put('categories', c);
-    }
+    if (!cats.length) for (const c of DEFAULT_CATEGORIES) await put('categories', c);
     const prods = await getAll('products');
-    if (!prods.length) {
-      for (const p of DEFAULT_PRODUCTS) await put('products', p);
-    }
+    if (!prods.length) for (const p of DEFAULT_PRODUCTS) await put('products', p);
     const s = await get('settings', 'store');
     if (!s) await put('settings', { ...DEFAULT_SETTINGS, socials: [] });
   }
@@ -272,17 +263,8 @@
   }
 
   window.JameryDB = {
-    init,
-    getAll,
-    get,
-    put,
-    delete: remove,
-    clearStore,
-    getSettings,
-    saveSettings,
-    exportAll,
-    importAll,
-    uid,
+    init, getAll, get, put, delete: remove, clearStore,
+    getSettings, saveSettings, exportAll, importAll, uid,
     isFallback: () => fallback
   };
 })();
