@@ -6,6 +6,7 @@
   if (!URL_BASE || !KEY) return;
 
   const db = window.JameryDB;
+  const ui = window.JameryUI || { alert: m => Promise.resolve(alert(m)) };
   const isAdmin = () => !!document.getElementById('adminApp');
   let session = JSON.parse(sessionStorage.getItem('jamery_session') || 'null');
 
@@ -132,7 +133,7 @@
           box.remove();
           done();
         } catch (err) {
-          alert(err.message);
+          await ui.alert(err.message, 'No se pudo iniciar sesión');
         }
       };
       document.body.append(box);
@@ -140,7 +141,9 @@
   }
 
   if (isAdmin()) {
-    window.addEventListener('unhandledrejection', e => alert(e.reason.message));
+    window.addEventListener('unhandledrejection', e => {
+      if (e.reason && e.reason.message) ui.alert(e.reason.message, 'Error');
+    });
   }
 
   Object.assign(db, {
