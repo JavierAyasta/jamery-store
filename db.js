@@ -1,5 +1,4 @@
-/* Jamery Store - Capa de persistencia
-   IndexedDB principal + fallback localStorage. */
+/* Jamery Store - Capa de persistencia + UI propia (sin alert/confirm del navegador) */
 (function () {
   'use strict';
 
@@ -43,48 +42,161 @@
   }
 
   const DEFAULT_CATEGORIES = [
-    { id: 'cat_maquillaje', name: 'Maquillaje', slug: 'maquillaje', active: true },
-    { id: 'cat_vestidos', name: 'Vestidos', slug: 'vestidos', active: true },
-    { id: 'cat_ropa', name: 'Ropa', slug: 'ropa', active: true },
-    { id: 'cat_relojes', name: 'Relojes', slug: 'relojes', active: true },
-    { id: 'cat_tomatodos', name: 'Tomatodos', slug: 'tomatodos', active: true }
+    { id: 'cat_maquillaje', name: 'Maquillaje', slug: 'maquillaje', active: true, order: 1 },
+    { id: 'cat_vestidos', name: 'Vestidos', slug: 'vestidos', active: true, order: 2 },
+    { id: 'cat_ropa', name: 'Ropa', slug: 'ropa', active: true, order: 3 },
+    { id: 'cat_relojes', name: 'Relojes', slug: 'relojes', active: true, order: 4 },
+    { id: 'cat_tomatodos', name: 'Tomatodos', slug: 'tomatodos', active: true, order: 5 }
   ];
 
   const DEFAULT_PRODUCTS = [
     {
       id: 'prod_labial', name: 'Labial Mate Beso Rosa', category: 'maquillaje',
-      description: 'Labial de larga duración con acabado mate y tono rosa intenso.',
+      description: '**Labial de larga duración** con acabado mate.\n✨ Tono rosa intenso ideal para todo el día.\n• Textura cremosa\n• No reseca los labios',
       price: 12.99, offerPrice: 9.99, inOffer: true,
       images: [seedImage('Labial', '#F8BBD0', '#E91E8A')],
-      stock: 20, soldOut: false, sizes: [], colors: ['Rosa'], featured: true, active: true,
+      stock: 20, soldOut: false, sizes: [], colors: ['Rosa'], featured: true, active: true, order: 1,
       createdAt: new Date().toISOString()
     },
     {
       id: 'prod_vestido', name: 'Vestido Floral Aurora', category: 'vestidos',
-      description: 'Vestido ligero floral ideal para día o noche. Diseño original Jamery.',
+      description: '**Vestido ligero floral** ideal para día o noche.\n💖 Diseño exclusivo Jamery Store.\n• Tela suave\n• Tallas S, M, L',
       price: 39.99, offerPrice: 29.99, inOffer: true,
       images: [seedImage('Vestido', '#FCE4EC', '#C21875')],
-      stock: 8, soldOut: false, sizes: ['S', 'M', 'L'], colors: ['Rosa'], featured: true, active: true,
+      stock: 8, soldOut: false, sizes: ['S', 'M', 'L'], colors: ['Rosa'], featured: true, active: true, order: 2,
       createdAt: new Date().toISOString()
     },
     {
       id: 'prod_reloj', name: 'Reloj Dorado Clásico', category: 'relojes',
-      description: 'Reloj elegante con detalles dorados y correa ajustable.',
+      description: '_Reloj elegante_ con detalles dorados y correa ajustable.\n📌 Incluye estuche de regalo.',
       price: 49.99, offerPrice: 0, inOffer: false,
       images: [seedImage('Reloj', '#D4AF37', '#333333')],
-      stock: 5, soldOut: false, sizes: [], colors: ['Dorado'], featured: false, active: true,
+      stock: 5, soldOut: false, sizes: [], colors: ['Dorado'], featured: false, active: true, order: 3,
       createdAt: new Date().toISOString()
     },
     {
       id: 'prod_tomatodo', name: 'Tomatodo Acero Jamery', category: 'tomatodos',
-      description: 'Tomatodo de acero inoxidable, mantiene la temperatura por horas.',
+      description: '**Tomatodo de acero inoxidable**, mantiene la temperatura por horas.\n✅ Libre de BPA\n🚚 Envío rápido',
       price: 18.50, offerPrice: 0, inOffer: false,
       images: [seedImage('Tomatodo', '#BDBDBD', '#121212')],
-      stock: 15, soldOut: false, sizes: [], colors: ['Gris'], featured: false, active: true,
+      stock: 15, soldOut: false, sizes: [], colors: ['Gris'], featured: false, active: true, order: 4,
       createdAt: new Date().toISOString()
     }
   ];
 
+  /* ---------- UI propia: toast, alert, confirm (sin alert/confirm nativos) ---------- */
+  const UI = (() => {
+    function toast(msg) {
+      let t = document.getElementById('toast');
+      if (!t) {
+        t = document.createElement('div');
+        t.id = 'toast';
+        t.className = 'toast';
+        t.setAttribute('role', 'status');
+        t.setAttribute('aria-live', 'polite');
+        document.body.appendChild(t);
+      }
+      t.textContent = msg;
+      t.classList.add('show');
+      clearTimeout(t._timer);
+      t._timer = setTimeout(() => t.classList.remove('show'), 2600);
+    }
+
+    function dialog({ title = 'Aviso', message = '', okText = 'Aceptar', cancelText = '', danger = false }) {
+      return new Promise(resolve => {
+        const overlay = document.createElement('div');
+        overlay.className = 'ui-overlay';
+        overlay.innerHTML = `
+          <div class="ui-dialog" role="dialog" aria-modal="true">
+            <h3></h3>
+            <p></p>
+            <div class="ui-actions"></div>
+          </div>`;
+        const dialogEl = overlay.querySelector('.ui-dialog');
+        dialogEl.querySelector('h3').textContent = title;
+        dialogEl.querySelector('p').textContent = message;
+        const actions = dialogEl.querySelector('.ui-actions');
+
+        const close = val => {
+          document.removeEventListener('keydown', onKey);
+          overlay.remove();
+          resolve(val);
+        };
+        const onKey = e => {
+          if (e.key === 'Escape') close(false);
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            close(true);
+          }
+        };
+
+        if (cancelText) {
+          const cancel = document.createElement('button');
+          cancel.type = 'button';
+          cancel.className = 'btn btn-secondary';
+          cancel.textContent = cancelText;
+          cancel.onclick = () => close(false);
+          actions.appendChild(cancel);
+        }
+        const ok = document.createElement('button');
+        ok.type = 'button';
+        ok.className = danger ? 'btn btn-primary danger-btn' : 'btn btn-primary';
+        ok.textContent = okText;
+        ok.onclick = () => close(true);
+        actions.appendChild(ok);
+
+        overlay.addEventListener('click', e => {
+          if (e.target === overlay) close(false);
+        });
+        document.addEventListener('keydown', onKey);
+        document.body.appendChild(overlay);
+        ok.focus();
+      });
+    }
+
+    const alert = (message, title = 'Aviso') => dialog({ title, message, okText: 'Aceptar' }).then(() => true);
+    const confirm = (message, title = 'Confirmar', okText = 'Confirmar', cancelText = 'Cancelar') =>
+      dialog({ title, message, okText, cancelText, danger: true });
+    const prompt = (message, defaultValue = '', title = 'Ingresar') => new Promise(resolve => {
+      const overlay = document.createElement('div');
+      overlay.className = 'ui-overlay';
+      overlay.innerHTML = `
+        <div class="ui-dialog" role="dialog" aria-modal="true">
+          <h3></h3>
+          <p></p>
+          <input type="text">
+          <div class="ui-actions">
+            <button type="button" class="btn btn-secondary" data-act="cancel">Cancelar</button>
+            <button type="button" class="btn btn-primary" data-act="ok">Aceptar</button>
+          </div>
+        </div>`;
+      const dialogEl = overlay.querySelector('.ui-dialog');
+      dialogEl.querySelector('h3').textContent = title;
+      dialogEl.querySelector('p').textContent = message;
+      const input = dialogEl.querySelector('input');
+      input.value = defaultValue;
+      const close = val => {
+        document.removeEventListener('keydown', onKey);
+        overlay.remove();
+        resolve(val);
+      };
+      const onKey = e => {
+        if (e.key === 'Escape') close(null);
+        if (e.key === 'Enter') { e.preventDefault(); close(input.value); }
+      };
+      dialogEl.querySelector('[data-act="cancel"]').onclick = () => close(null);
+      dialogEl.querySelector('[data-act="ok"]').onclick = () => close(input.value);
+      overlay.addEventListener('click', e => { if (e.target === overlay) close(null); });
+      document.addEventListener('keydown', onKey);
+      document.body.appendChild(overlay);
+      input.focus();
+      input.select();
+    });
+
+    return { toast, alert, confirm, prompt };
+  })();
+
+  /* ---------- DB ---------- */
   function requestToPromise(req) {
     return new Promise((resolve, reject) => {
       req.onsuccess = () => resolve(req.result);
@@ -262,6 +374,7 @@
     });
   }
 
+  window.JameryUI = UI;
   window.JameryDB = {
     init, getAll, get, put, delete: remove, clearStore,
     getSettings, saveSettings, exportAll, importAll, uid,
