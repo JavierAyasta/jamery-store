@@ -77,7 +77,7 @@
   new MutationObserver(async () => {
     if (!stock) {
       const all = await window.JameryDB.getAll('products');
-      stock = new Map(all.filter(p => !p.soldOut).map(p => [String(p.id), Number(p.stock) || 0]));
+      stock = new Map(all.filter(p => !p.soldOut).map(p => [String(p.id), p.variants?.length && p.variants.every(v => Number.isInteger(v.stock)) ? p.variants.reduce((n, v) => n + v.stock, 0) : Number(p.stock) || 0]));
     }
     grid.querySelectorAll('.product:not(.soldout)').forEach(card => {
       const n = stock.get(card.querySelector('[data-view]').dataset.view);

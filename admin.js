@@ -167,7 +167,8 @@
           const n = parseInt(parts[1], 10);
           if (isFinite(n) && n > 0) imageIndex = n - 1;
         }
-        return { name, imageIndex };
+        const qty = parseInt(parts[2], 10);
+        return qty >= 0 ? { name, imageIndex, stock: qty } : { name, imageIndex };
       })
       .filter(v => v.name);
   }
@@ -178,7 +179,7 @@
       : (Array.isArray(p.colors) ? p.colors.map((name, i) => ({ name, imageIndex: i })) : []);
     return list.map((v, i) => {
       const idx = Number.isInteger(Number(v.imageIndex)) ? Number(v.imageIndex) : i;
-      return `${v.name}|${idx + 1}`;
+      return `${v.name}|${idx + 1}${Number.isInteger(v.stock) ? '|' + v.stock : ''}`;
     }).join(', ');
   }
 
@@ -299,6 +300,7 @@
 
   function resetProductForm() {
     JameryVideo.set('');
+    setTimeout(() => JameryStock.render());
     const form = $('#productForm');
     if (form) form.reset();
     setVal('productId', '');
@@ -337,6 +339,7 @@
     setVal('productSizes', Array.isArray(p.sizes) ? p.sizes.join(', ') : '');
     setVal('productVariantType', (p.variantType === 'modelo' || p.variantType === 'model') ? 'modelo' : 'color');
     setVal('productVariants', formatVariants(p));
+    JameryStock.render();
     setVal('productOrder', p.order ?? 0);
     setCheck('productFeatured', p.featured);
     setCheck('productActive', p.active !== false);

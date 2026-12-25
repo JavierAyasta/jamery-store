@@ -251,3 +251,5 @@ input:focus,select:focus,textarea:focus{border-color:var(--primary);outline:3px 
 .product-badges{position:static;transform:none;width:auto;max-width:100%;flex-direction:row;flex-wrap:wrap;justify-content:center;margin-top:.5rem;min-height:1.5rem}
 .product-media:not(:has(.product-badges))::after{content:"";display:block;height:2rem}
 .fav-btn{top:.65rem;right:.5rem}
+.variant-stock{display:grid;gap:.5rem}
+.variant-stock>div{display:grid;grid-template-columns:1fr 110px auto;gap:.6rem;align-items:center}

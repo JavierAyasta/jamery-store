@@ -1,5 +1,5 @@
 /* Primero la red (precios al día); la copia guardada solo se usa sin conexión */
-const CACHE = 'jamery-v21';
+const CACHE = 'jamery-v22';
 self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;

@@ -29,18 +29,30 @@
   const isSoldOut = p => {
     if (!p) return true;
     if (p.soldOut === true) return true;
+    const total = variantTotal(p);
+    if (total !== null) return total <= 0;
     if (p.stockControl && Number(p.stock) <= 0) return true;
     return false;
   };
 
   const left = p => {
     if (!p || isSoldOut(p)) return 0;
+    const total = variantTotal(p);
+    if (total !== null) return total;
     if (p.stockControl) return Math.max(0, Number(p.stock) || 0);
     if (Number(p.stock) > 0) return Number(p.stock);
     return Infinity;
   };
 
   const inCart = id => cart.reduce((n, i) => n + (i.id === id ? i.qty : 0), 0);
+  // Suma por modelo (solo si todos tienen cantidad)
+  const variantTotal = p => p.variants?.length && p.variants.every(v => Number.isInteger(v.stock))
+    ? p.variants.reduce((n, v) => n + v.stock, 0) : null;
+  const variantLeft = (p, name) => {
+    const v = p.variants?.find(x => x.name === name);
+    return v && Number.isInteger(v.stock) ? v.stock : Infinity;
+  };
+  const inCartVariant = (id, name) => cart.reduce((n, i) => n + (i.id === id && i.color === name ? i.qty : 0), 0);
   const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
 
   /* ---------- Descripción con formato seguro ---------- */
@@ -233,7 +245,7 @@
         const name = typeof v === 'string' ? v : (v && v.name) || '';
         const raw = v && v.imageIndex;
         const imageIndex = (raw != null && Number.isInteger(Number(raw))) ? Number(raw) : i;
-        return { name, color: v && v.color, imageIndex };
+        return { name, color: v && v.color, imageIndex, stock: v && v.stock };
       }).filter(v => v.name);
     }
     if (Array.isArray(p.colors) && p.colors.length) {
@@ -250,7 +262,7 @@
   function variantSelectHtml(p) {
     const list = getVariants(p);
     if (!list.length) return '';
-    return `<label>${variantLabel(p)}<select id="optVariant">${list.map((v, i) => `<option value="${i}">${esc(v.name)}</option>`).join('')}</select></label>`;
+    return `<label>${variantLabel(p)}<select id="optVariant">${list.map((v, i) => `<option value="${i}" ${v.stock === 0 ? 'disabled' : ''} ${i === list.findIndex(x => x.stock !== 0) ? 'selected' : ''}>${esc(v.name)}${v.stock === 0 ? ' (Agotado)' : ''}</option>`).join('')}</select></label>`;
   }
   function select(label, id, values) {
     return values?.length
@@ -353,7 +365,7 @@
 
     resetZoom();
     if (variantSel && variants.length) {
-      const first = variants[0];
+      const first = variants[Number(variantSel.value)] || variants[0];
       showImage(Number.isInteger(Number(first.imageIndex)) ? Number(first.imageIndex) : 0, false);
     } else if (thumbs.length) {
       thumbs.forEach((b, i) => b.classList.toggle('active', i === 0));
@@ -566,7 +578,7 @@
     cart = cart.filter(i => {
       const p = byId(i.id);
       if (!p) return false;
-      i.qty = Math.min(i.qty, left(p));
+      i.qty = Math.min(i.qty, left(p), variantLeft(p, i.color));
       return i.qty > 0;
     });
 
@@ -662,6 +674,7 @@
           const v = list[Number(sel.value)];
           if (v) variantName = v.name;
         }
+        if (inCartVariant(d.add, variantName) >= variantLeft(p, variantName)) return toast(`No hay más unidades de ${variantName}`);
         const item = { id: d.add, size: $('#optSize')?.value || '', color: variantName };
         const found = cart.find(i => i.id === item.id && i.size === item.size && i.color === item.color);
         if (found) found.qty++; else cart.push({ ...item, qty: 1 });
@@ -672,6 +685,7 @@
         const i = cart[d.qty];
         const p = byId(i.id);
         if (d.d > 0 && inCart(i.id) >= left(p)) return toast('No hay más unidades disponibles');
+        if (d.d > 0 && inCartVariant(i.id, i.color) >= variantLeft(p, i.color)) return toast('No hay más unidades de este modelo');
         i.qty += Number(d.d);
         if (i.qty < 1) cart.splice(d.qty, 1);
         saveCart();
